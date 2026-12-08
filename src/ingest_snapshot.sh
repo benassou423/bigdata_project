@@ -22,7 +22,7 @@ aws --endpoint-url "$ep" s3 cp "$dir/$freq" "$bronze/frequentation_gares/$freq"
 reg_size=$(wc -c < "$dir/$reg" | tr -d ' ')
 freq_size=$(wc -c < "$dir/$freq" | tr -d ' ')
 manifest=$(mktemp)
-# downloaded_at_utc: when the ingest Job of the report downloaded these files (evidence/logs/01_ingest.log)
+# downloaded_at_utc: first download of these files by the ingest Job (git show 1ddfec8:evidence/logs/01_ingest.log)
 cat > "$manifest" <<JSON
 {
   "downloaded_at_utc": "2026-12-08T14:12:39Z",

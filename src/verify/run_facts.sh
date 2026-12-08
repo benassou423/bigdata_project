@@ -5,6 +5,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
+[ -n "${FACTS_LOCAL_DIR:-}" ] && export S3_BUCKET="${S3_BUCKET:-local}"  # env.sh needs a bucket name, unused locally
 source src/env.sh
 BASE="${PROJECT_BASE_S3:-$BASE}"
 
@@ -19,4 +20,4 @@ fi
 { echo "$secret"
   echo "SET VARIABLE regularite = '$regularite';"
   echo "SET VARIABLE mapping = '$PWD/src/config/station_mapping_manual.csv';"
-  cat src/verify/report_facts.sql; } | duckdb -bail -list -noheader
+  cat src/verify/report_facts.sql; } | duckdb -init /dev/null -bail -list -noheader

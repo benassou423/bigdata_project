@@ -14,7 +14,7 @@ Run: src/run_pipeline.sh gold (Kubernetes Job), or spark-submit --master local[2
 from common import get_spark, path
 
 MIN_TRAINS = 500  # a route or a station needs 500 operated trains in 2025 (about 1.4 per day) to be ranked: below, pct_late is too noisy
-T_CRITICAL_5PCT = 2.01  # two-sided 5% threshold of Student's t for about 48 degrees of freedom (n = 50 stations); n is close to 50, so a constant is enough
+T_CRITICAL_5PCT = 2.01  # two-sided 5% threshold of Student's t for about 47 degrees of freedom (n = 49 stations in 2025), so a constant is enough
 
 
 def save(df, name):

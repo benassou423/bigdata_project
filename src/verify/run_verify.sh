@@ -28,7 +28,7 @@ status=0
 out="$({ duckdb_secret_sql
          echo "SET VARIABLE base = '$BASE';"
          echo "SET VARIABLE mapping = '$PWD/src/config/station_mapping_manual.csv';"
-         cat src/verify/verify_duckdb.sql; } | duckdb -bail -list 2>&1)" || status=$?
+         cat src/verify/verify_duckdb.sql; } | duckdb -init /dev/null -bail -list 2>&1)" || status=$?
 echo "$out"
 [ "$status" -eq 0 ] || { echo "duckdb failed with exit code $status"; exit 1; }
 # everything is printed above, so a failure still shows all the evidence

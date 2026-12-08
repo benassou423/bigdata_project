@@ -25,7 +25,7 @@ timeit() {
 median() { sort -n | awk '{v[NR]=$1} END {print v[int((NR+1)/2)]}'; }
 
 spark_job() { spark_step silver src/spark/silver.py && spark_step gold src/spark/gold.py; }
-duckdb_job() { { duckdb_secret_sql; sed "s#__BASE__#${BASE}#" src/bench/duckdb_pipeline.sql; } | duckdb -bail; }
+duckdb_job() { { duckdb_secret_sql; sed "s#__BASE__#${BASE}#" src/bench/duckdb_pipeline.sql; } | duckdb -init /dev/null -bail; }
 
 echo "$(date -u +%FT%TZ) bucket=$BUCKET"
 total_times=(); submit_times=(); duck_times=()
@@ -36,6 +36,6 @@ for i in $(seq "$RUNS"); do
   echo "run $i spark  silver+gold: spark-submit ${s}s, job total ${t}s"
   t=$(timeit duckdb_job); duck_times+=("$t"); echo "run $i duckdb yearly table: ${t}s"
 done
-echo "median spark  spark-submit (silver + gold, 6 outputs): $(printf '%s\n' "${submit_times[@]}" | median)s"
+echo "median spark  spark-submit (silver + gold, 9 outputs): $(printf '%s\n' "${submit_times[@]}" | median)s"
 echo "median spark  job total (silver + gold)              : $(printf '%s\n' "${total_times[@]}" | median)s"
 echo "median duckdb (yearly table only)                    : $(printf '%s\n' "${duck_times[@]}" | median)s"

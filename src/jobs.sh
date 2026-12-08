@@ -69,8 +69,8 @@ spark_local() {
 # spark_step NAME SCRIPT: runs a Spark script as the Kubernetes Job spark-NAME (k8s/job-spark.yaml)
 spark_step() {
   if [ "${SPARK_MODE:-job}" = local ]; then spark_local "$2"; return; fi
-  check_pushed
-  apply_config
+  check_pushed || return 1
+  apply_config || return 1
   # git@github.com:x/y.git -> https://github.com/x/y.git (the pod has no ssh key)
   local url
   url="$(git remote get-url origin | sed -E -e 's|^git@([^:]+):|https://\1/|' -e 's|^ssh://git@|https://|')"

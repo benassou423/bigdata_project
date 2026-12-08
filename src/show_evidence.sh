@@ -3,7 +3,7 @@
 # banner that shows the namespace, the UTC time and the commit. The screenshots of evidence/ are taken from this output.
 # Usage: ./src/show_evidence.sh NN     (run it in the terminal of the Onyxia service, S3 credentials exported)
 #   01 ingest Job            02 raw data in S3          03 Spark Job silver     04 Spark Job gold
-#   05 processed data in S3  06 DuckDB verification     07 Kubernetes + quota   08 benchmarks
+#   05 processed data in S3  06 DuckDB verification (run live)     07 Kubernetes + quota   08 benchmarks
 # 01, 03 and 04 read the Job logs of the cluster (Jobs are deleted 1 h after the end), else evidence/logs/.
 set -euo pipefail
 
@@ -60,8 +60,8 @@ screen_05() {
 }
 
 screen_06() {
-  # sha256 shortened to 8 characters, the rest of the log lines unchanged
-  pick '^=== step|sha256 |^SNAPSHOT|^CHECK|^VERIFICATION' "$LOGS/04_verify.log" \
+  # runs the verification now (about 10 s) and keeps its key lines, sha256 shortened to 8 characters
+  src/verify/run_verify.sh 2>&1 | pick 'sha256 |^SNAPSHOT|^CHECK|^VERIFICATION|FAILED' \
     | sed -E 's/([0-9a-f]{8})[0-9a-f]{56}/\1.../g' | short
 }
 
