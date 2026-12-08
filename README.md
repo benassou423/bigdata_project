@@ -9,7 +9,7 @@ GitHub). The temporary S3 credentials of Onyxia exported in the shell (`AWS_ACCE
 `AWS_SESSION_TOKEN`); the bucket is `$KUBERNETES_NAMESPACE` unless `S3_BUCKET` is set.
 
 **Dataset.** Two SNCF open data exports (Open Database License, attribution: SNCF Voyageurs / AQST), downloaded on
-2026-12-08 at 13:59 UTC by the ingest Job, 3,123,462 bytes in total:
+2026-12-08 at 14:13 UTC by the ingest Job (first download 13:59, same sha256), 3,123,462 bytes in total:
 - *Régularité mensuelle TGV par liaisons*, <https://ressources.data.sncf.com/explore/dataset/regularite-mensuelle-tgv-aqst/>,
   2,909,048 bytes, 12,907 route-months (2018-01 to 2026-09), sha256 `ea357724…f8e5a559`.
 - *Fréquentation en gares*, <https://ressources.data.sncf.com/explore/dataset/frequentation-gares/>, 214,414 bytes,
