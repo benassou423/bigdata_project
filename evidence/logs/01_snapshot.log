@@ -1,0 +1,16 @@
+=== step 01 snapshot | 2026-12-08 18:28:02 UTC | bucket: user-b-assouline-ece | commit: 20ae687
+Completed 1.0 MiB/2.8 MiB (7.5 MiB/s) with 1 file(s) remainingCompleted 2.0 MiB/2.8 MiB (13.3 MiB/s) with 1 file(s) remainingCompleted 2.8 MiB/2.8 MiB (17.1 MiB/s) with 1 file(s) remainingupload: data/snapshot/regularite-mensuelle-tgv-aqst.csv to s3://user-b-assouline-ece/snapshot_check/bronze/regularite_tgv/regularite-mensuelle-tgv-aqst.csv
+Completed 209.4 KiB/209.4 KiB (1.0 MiB/s) with 1 file(s) remainingupload: data/snapshot/frequentation-gares.csv to s3://user-b-assouline-ece/snapshot_check/bronze/frequentation_gares/frequentation-gares.csv
+{
+  "downloaded_at_utc": "2026-12-08T14:12:39Z",
+  "files": [
+    {"key": "snapshot_check/bronze/regularite_tgv/regularite-mensuelle-tgv-aqst.csv", "url": "https://ressources.data.sncf.com/api/explore/v2.1/catalog/datasets/regularite-mensuelle-tgv-aqst/exports/csv?delimiter=%3B", "bytes": 2909048, "sha256": "ea35772466b6c14a601bd9618ade2fd62af6620b4a91ece529ef65ccf8e5a559"},
+    {"key": "snapshot_check/bronze/frequentation_gares/frequentation-gares.csv", "url": "https://ressources.data.sncf.com/api/explore/v2.1/catalog/datasets/frequentation-gares/exports/csv?delimiter=%3B", "bytes": 214414, "sha256": "a5a18708a9a93f1b0ead9cc969368dd9e13b7b143855b909ac8086cf1cce0347"}
+  ],
+  "total_bytes": 3123462
+}
+Completed 709 Bytes/709 Bytes (5.6 KiB/s) with 1 file(s) remainingupload: ../../../../tmp/tmp.wSjoWq9z7R to s3://user-b-assouline-ece/snapshot_check/bronze/_manifest.json
+2026-12-08 18:28:08        709 snapshot_check/bronze/_manifest.json
+2026-12-08 18:28:06     214414 snapshot_check/bronze/frequentation_gares/frequentation-gares.csv
+2026-12-08 18:28:04    2909048 snapshot_check/bronze/regularite_tgv/regularite-mensuelle-tgv-aqst.csv
+=== step 01 snapshot finished | 2026-12-08 18:28:10 UTC
