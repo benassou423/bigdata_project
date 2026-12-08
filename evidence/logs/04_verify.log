@@ -1,6 +1,6 @@
-=== step 04 verify | 2026-12-08 17:07:01 UTC | bucket: user-b-assouline-ece | commit: 199d248
+=== step 04 verify | 2026-12-08 17:36:29 UTC | bucket: user-b-assouline-ece | commit: 5a93f6c
 {
-  "downloaded_at_utc": "2026-12-08T17:03:04Z",
+  "downloaded_at_utc": "2026-12-08T17:32:12Z",
   "files": [
     {"key": "project/bronze/regularite_tgv/regularite-mensuelle-tgv-aqst.csv", "url": "https://ressources.data.sncf.com/api/explore/v2.1/catalog/datasets/regularite-mensuelle-tgv-aqst/exports/csv?delimiter=%3B", "bytes": 2909048, "sha256": "ea35772466b6c14a601bd9618ade2fd62af6620b4a91ece529ef65ccf8e5a559"},
     {"key": "project/bronze/frequentation_gares/frequentation-gares.csv", "url": "https://ressources.data.sncf.com/api/explore/v2.1/catalog/datasets/frequentation-gares/exports/csv?delimiter=%3B", "bytes": 214414, "sha256": "a5a18708a9a93f1b0ead9cc969368dd9e13b7b143855b909ac8086cf1cce0347"}
@@ -10,8 +10,7 @@
 regularite_tgv/regularite-mensuelle-tgv-aqst.csv sha256 ea35772466b6c14a601bd9618ade2fd62af6620b4a91ece529ef65ccf8e5a559 (manifest: ea35772466b6c14a601bd9618ade2fd62af6620b4a91ece529ef65ccf8e5a559)
 frequentation_gares/frequentation-gares.csv sha256 a5a18708a9a93f1b0ead9cc969368dd9e13b7b143855b909ac8086cf1cce0347 (manifest: a5a18708a9a93f1b0ead9cc969368dd9e13b7b143855b909ac8086cf1cce0347)
 SNAPSHOT OK
-[90m-- Loading resources from /home/onyxia/.duckdbrc
-[00mSuccess
+Success
 true
 raw_rows|first_month|last_month
 12907|2018-01|2026-09
@@ -38,4 +37,4 @@ CHECK mapping_rules: OK (68 rows compared)
 CHECK traffic_delay_correlation_2025: OK (1 rows compared)
 CHECK row_counts: OK (2 rows compared)
 VERIFICATION OK
-=== step 04 verify finished | 2026-12-08 17:07:11 UTC
+=== step 04 verify finished | 2026-12-08 17:36:38 UTC

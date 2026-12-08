@@ -1,24 +1,25 @@
-=== step 05 bench | 2026-12-08 16:54:05 UTC | bucket: user-b-assouline-ece | commit: 199d248
-2026-12-08T16:54:09Z bucket=user-b-assouline-ece
-bronze CSV (regularite)                 2909048 bytes    1 file(s)
-silver Parquet (regularite)             1245180 bytes   11 file(s)
+=== step 05 bench | 2026-12-08 17:22:55 UTC | bucket: user-b-assouline-ece | commit: 5a93f6c
+2026-12-08T17:22:59Z bucket=user-b-assouline-ece
+bronze CSV (regularite)                 2909048 bytes    1 object(s)
+silver Parquet (regularite)             1245179 bytes   11 object(s)
 Parquet is 42.8% of the CSV size (compression ratio 2.3x)
 Note: silver also holds typed columns (month, route, flags...) and is split into one folder per year.
-2026-12-08T16:54:09Z bucket=user-b-assouline-ece
-run 1 spark  silver+gold: spark-submit 135.83s, job total 156.44s
-run 1 duckdb yearly table: 0.82s
-run 2 spark  silver+gold: spark-submit 135.42s, job total 156.43s
-run 2 duckdb yearly table: 0.84s
-run 3 spark  silver+gold: spark-submit 136.83s, job total 166.82s
-run 3 duckdb yearly table: 0.83s
-median spark  spark-submit (silver + gold, 6 outputs): 135.83s
-median spark  job total (silver + gold)              : 156.44s
-median duckdb (yearly table only)                    : 0.83s
+2026-12-08T17:22:59Z bucket=user-b-assouline-ece
+run 1 spark  silver+gold: spark-submit 136.48s, job total 161.43s
+run 1 duckdb yearly table: 0.92s
+run 2 spark  silver+gold: spark-submit 137.86s, job total 167.06s
+run 2 duckdb yearly table: 0.83s
+run 3 spark  silver+gold: spark-submit 135.52s, job total 156.20s
+run 3 duckdb yearly table: 0.89s
+median spark  spark-submit (silver + gold, 9 outputs): 136.48s
+median spark  job total (silver + gold)              : 161.43s
+median duckdb (yearly table only)                    : 0.89s
 secret/project-s3 unchanged
 configmap/project-config unchanged
+job.batch "spark-bench-schema" deleted from user-b-assouline-ece namespace
 job.batch/spark-bench-schema created
 image id: docker.io/inseefrlab/onyxia-vscode-pyspark@sha256:74f24c7ceb55b144b084bb3f22e032ec9df139a3e19c73f53a86461fcade6be6
-commit 199d248 | Tue Dec  8 05:02:17 PM UTC 2026 | namespace user-b-assouline-ece
+commit 5a93f6c | Tue Dec  8 05:31:13 PM UTC 2026 | namespace user-b-assouline-ece
 WARNING: Using incubator modules: jdk.incubator.vector
 
 === Inferred schema (inferSchema=True)
@@ -59,8 +60,8 @@ first column name: 'date' (contains the BOM if it starts with \ufeff)
 +-------------------+
 
 
-inferSchema=True : 1.67s median of 3 (rows: 12907), reads the file twice (one pass to infer, one to load)
+inferSchema=True : 1.71s median of 3 (rows: 12907), reads the file twice (one pass to infer, one to load)
 explicit schema  : 0.70s median of 3 (rows: 12907)
 speed-up: 2.4x
-SPARK_SUBMIT_SECONDS=32.54
-=== step 05 bench finished | 2026-12-08 17:02:57 UTC
+SPARK_SUBMIT_SECONDS=32.57
+=== step 05 bench finished | 2026-12-08 17:31:53 UTC
