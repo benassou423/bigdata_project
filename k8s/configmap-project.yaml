@@ -1,0 +1,14 @@
+# Non-secret settings of the project, read by the ingest Job (envFrom).
+# The S3 credentials are NOT here: they live in the Secret "project-s3" (see src/run_pipeline.sh).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: project-config
+data:
+  S3_BUCKET: "user-b-assouline-ece"
+  S3_PREFIX: "project"
+  AWS_S3_ENDPOINT: "s3.seaweedfs.adm.adaltas.cloud"
+  AWS_ENDPOINT_URL: "https://s3.seaweedfs.adm.adaltas.cloud"
+  AWS_DEFAULT_REGION: "us-east-1"
+  URL_REGULARITE: "https://ressources.data.sncf.com/api/explore/v2.1/catalog/datasets/regularite-mensuelle-tgv-aqst/exports/csv?delimiter=%3B"
+  URL_FREQUENTATION: "https://ressources.data.sncf.com/api/explore/v2.1/catalog/datasets/frequentation-gares/exports/csv?delimiter=%3B"

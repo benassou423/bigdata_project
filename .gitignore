@@ -1,0 +1,4 @@
+__pycache__/
+spark-warehouse/
+derby.log
+.DS_Store
