@@ -5,6 +5,9 @@
 #   gold   -> 03_gold.log     Spark Job (Spark SQL): analytical tables
 #   verify -> 04_verify.log   DuckDB recomputes the results from the raw CSV and compares them with gold
 #   bench  -> 05_bench.log    benchmarks (formats, engines, schema inference); NOT part of the default steps
+#   facts  -> 07_facts.log    DuckDB recomputes the report figures that no other log shows; NOT part of the default steps
+#   snapshot -> 01_snapshot.log  uploads the raw files committed in data/snapshot/ to bronze instead of downloading them
+#                             (use it instead of ingest when the live SNCF export has changed); NOT part of the default steps
 # Usage: ./src/run_pipeline.sh [step ...]      e.g. ./src/run_pipeline.sh silver gold   (default: ingest silver gold verify)
 # Every step overwrites its outputs, so the script can be run again at any time.
 # Needs AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and AWS_SESSION_TOKEN exported in the shell (temporary credentials).
@@ -23,9 +26,12 @@ step_ingest() {
   kubectl apply -f k8s/job-ingest-bronze.yaml
   run_job ingest-bronze 300
 }
+
+step_snapshot() { src/ingest_snapshot.sh; }
 step_silver() { spark_step silver src/spark/silver.py; }
 step_gold()   { spark_step gold src/spark/gold.py; }
 step_verify() { src/verify/run_verify.sh; }
+step_facts()  { src/verify/run_facts.sh; }
 step_bench() {
   src/bench/bench_formats.sh
   src/bench/bench_engines.sh
@@ -46,10 +52,12 @@ STEPS=("$@")
 for s in "${STEPS[@]}"; do
   case "$s" in
     ingest) run_step 01 ingest ;;
+    snapshot) run_step 01 snapshot ;;
     silver) run_step 02 silver ;;
     gold)   run_step 03 gold ;;
     verify) run_step 04 verify ;;
     bench)  run_step 05 bench ;;
-    *) echo "unknown step: $s (choose among ingest silver gold verify bench)"; exit 2 ;;
+    facts)  run_step 07 facts ;;
+    *) echo "unknown step: $s (choose among ingest snapshot silver gold verify bench facts)"; exit 2 ;;
   esac
 done
