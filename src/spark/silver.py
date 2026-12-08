@@ -205,7 +205,9 @@ def main():
         summary.append((rule, read_counts[i], 0, "quarantine"))
     for i, rule in enumerate(flag_rules):
         summary.append((rule, read_counts[1 + len(quarantine_rules) + i], kept_counts[i], "kept, flag column"))
-    silver.write.mode("overwrite").partitionBy("year").parquet(path("silver", "regularite_tgv"))
+    # repartition("year") first: one file per year. Without it every year got one ~30 KiB file per shuffle
+    # partition (72 files for 9 years, measured on 2026-12-08), the small files problem.
+    silver.repartition("year").write.mode("overwrite").partitionBy("year").parquet(path("silver", "regularite_tgv"))
 
     # ---------------------------------------------------------------- stations
     freq_raw = read_csv(spark, path("bronze", "frequentation_gares", "frequentation-gares.csv"), FREQUENTATION_SCHEMA)
@@ -218,7 +220,7 @@ def main():
         F.col("total_voyageurs_2025").cast("long").alias("total_voyageurs_2025"),
     ).cache()
     summary.append(("stations_written", stations.count(), None, "silver/stations"))
-    stations.write.mode("overwrite").parquet(path("silver", "stations"))
+    stations.coalesce(1).write.mode("overwrite").parquet(path("silver", "stations"))
 
     # ---------------------------------------------------------------- station mapping
     # Departure stations used in gold: the national departures of 2025.
