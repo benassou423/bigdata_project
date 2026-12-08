@@ -1,25 +1,31 @@
 # Ingestion Job: downloads the two SNCF open data CSV files and stores them unchanged in the bronze layer
 # of the S3 bucket, with a manifest (download time, url, size, sha256).
-# Idempotent: every run overwrites the same keys. Run it with src/run_pipeline.sh ingest, or by hand:
+# Idempotent: every run overwrites the same keys. Run it with src/run_pipeline.sh ingest.
+# Reproducibility: if EXPECTED_SHA256_REGULARITE / EXPECTED_SHA256_FREQUENTATION are set (in the shell running
+# run_pipeline.sh, they end up in the ConfigMap project-config), the Job FAILS when a download has another sha256.
+# Snapshot used for the report (downloaded 2026-12-08T13:59:38Z):
+#   EXPECTED_SHA256_REGULARITE=ea35772466b6c14a601bd9618ade2fd62af6620b4a91ece529ef65ccf8e5a559   (2,909,048 bytes)
+#   EXPECTED_SHA256_FREQUENTATION=a5a18708a9a93f1b0ead9cc969368dd9e13b7b143855b909ac8086cf1cce0347 (214,414 bytes)
+# By hand (replace __S3_BUCKET__ and the two __EXPECTED_...__ placeholders of the ConfigMap, e.g. with sed):
 #   kubectl create secret generic project-s3 \
 #     --from-literal=AWS_ACCESS_KEY_ID="$AWS_ACCESS_KEY_ID" \
 #     --from-literal=AWS_SECRET_ACCESS_KEY="$AWS_SECRET_ACCESS_KEY" \
 #     --from-literal=AWS_SESSION_TOKEN="$AWS_SESSION_TOKEN" \
 #     --dry-run=client -o yaml | kubectl apply -f -
-#   kubectl apply -f k8s/configmap-project.yaml -f k8s/job-ingest-bronze.yaml
+#   kubectl apply -f configmap-project.yaml -f k8s/job-ingest-bronze.yaml
 apiVersion: batch/v1
 kind: Job
 metadata:
   name: ingest-bronze
 spec:
-  backoffLimit: 2
+  backoffLimit: 0  # a failure (bad size, wrong sha256, S3 error) is not transient: fail fast
   ttlSecondsAfterFinished: 3600
   template:
     spec:
       restartPolicy: Never
       containers:
         - name: ingest
-          image: amazon/aws-cli:latest
+          image: amazon/aws-cli:2.43.4  # newest 2.x tag on Docker Hub on 2026-12-08
           command: ["sh", "-c"]
           args:
             - |
@@ -31,9 +37,10 @@ spec:
               WORK=/tmp/ingest
               mkdir -p "$WORK"
 
-              # fetch NAME URL MIN_BYTES MAX_BYTES -> downloads, prints size and sha256, checks sanity bounds
+              # fetch NAME URL MIN_BYTES MAX_BYTES EXPECTED_SHA256 -> downloads, prints size and sha256,
+              # checks the sanity bounds and, if EXPECTED_SHA256 is not empty, that the file is the expected snapshot
               fetch() {
-                name="$1"; url="$2"; min="$3"; max="$4"
+                name="$1"; url="$2"; min="$3"; max="$4"; expected="$5"
                 curl -fsSL --retry 3 --retry-delay 2 -o "$WORK/$name" "$url"
                 size=$(wc -c < "$WORK/$name" | tr -d " ")
                 sha=$(sha256sum "$WORK/$name" | cut -d' ' -f1)
@@ -41,12 +48,15 @@ spec:
                 if [ "$size" -lt "$min" ] || [ "$size" -gt "$max" ]; then
                   echo "ERROR: $name has $size bytes, expected between $min and $max"; exit 1
                 fi
+                if [ -n "$expected" ] && [ "$sha" != "$expected" ]; then
+                  echo "ERROR: $name sha256 is $sha, expected $expected (the source file changed)"; exit 1
+                fi
                 echo "$size $sha" > "$WORK/$name.meta"
               }
 
               # observed on 2026-12-08: 2,909,048 bytes and 214,414 bytes
-              fetch regularite-mensuelle-tgv-aqst.csv "$URL_REGULARITE" 1000000 20000000
-              fetch frequentation-gares.csv "$URL_FREQUENTATION" 50000 2000000
+              fetch regularite-mensuelle-tgv-aqst.csv "$URL_REGULARITE" 1000000 20000000 "${EXPECTED_SHA256_REGULARITE:-}"
+              fetch frequentation-gares.csv "$URL_FREQUENTATION" 50000 2000000 "${EXPECTED_SHA256_FREQUENTATION:-}"
 
               aws s3 cp "$WORK/regularite-mensuelle-tgv-aqst.csv" "$BRONZE/regularite_tgv/regularite-mensuelle-tgv-aqst.csv"
               aws s3 cp "$WORK/frequentation-gares.csv" "$BRONZE/frequentation_gares/frequentation-gares.csv"

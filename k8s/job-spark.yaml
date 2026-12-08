@@ -1,0 +1,57 @@
+# Spark step (silver, gold or the schema benchmark) as a Kubernetes Job, template filled by src/run_pipeline.sh:
+#   __STEP__          silver | gold | bench-schema      (name of the Job: spark-<step>)
+#   __SPARK_SCRIPT__  e.g. src/spark/silver.py
+#   __GIT_REF__       commit of this repository to run (the Job clones it from GitHub, so it must be pushed)
+# Why a Job: inside the vscode pod (2000Mi limit, ~1 GB used by code-server) spark-submit gets OOM-killed.
+# The Job has its own memory. Same image as the vscode-pyspark service (Spark 4.1.1, hadoop-aws jars).
+# --master local[2] and --driver-memory 1g override /opt/spark/conf/spark-defaults.conf, which points to a
+# Kubernetes master with 2g executors. The S3 credentials come from the Secret project-s3, the other settings
+# (bucket, endpoint...) from the ConfigMap project-config.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: spark-__STEP__
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: spark
+          image: inseefrlab/onyxia-vscode-pyspark:py3.13.15-spark4.1.1
+          command: ["bash", "-c"]  # command (not args): replaces the code-server entrypoint of the image
+          args:
+            - |
+              set -eu
+              git clone --quiet https://github.com/benassou423/bigdata_project.git /tmp/p
+              cd /tmp/p
+              git checkout --quiet "$GIT_REF"
+              echo "commit $(git rev-parse --short HEAD) | $(date -u) | namespace $NAMESPACE"
+              start=$(date +%s.%N)
+              spark-submit --master local[2] --driver-memory 1g \
+                --conf spark.sql.session.timeZone=UTC --conf spark.ui.showConsoleProgress=false "$SPARK_SCRIPT"
+              end=$(date +%s.%N)
+              # read by src/bench/bench_engines.sh: wall time of spark-submit alone (JVM start included)
+              awk -v s="$start" -v e="$end" 'BEGIN {printf "SPARK_SUBMIT_SECONDS=%.2f\n", e - s}'
+          env:
+            - name: GIT_REF
+              value: "__GIT_REF__"
+            - name: SPARK_SCRIPT
+              value: "__SPARK_SCRIPT__"
+            - name: NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          envFrom:
+            - configMapRef:
+                name: project-config
+            - secretRef:
+                name: project-s3
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 2000Mi

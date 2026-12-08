@@ -1,0 +1,72 @@
+# Kubernetes helpers shared by run_pipeline.sh and bench/bench_engines.sh (source it from the repository root).
+# Needs kubectl, git and the S3 credentials exported in the shell.
+source src/env.sh
+
+# Secret (temporary S3 credentials, rebuilt at every run, kubectl does not print them) and ConfigMap (bucket...).
+apply_config() {
+  kubectl create secret generic project-s3 \
+    --from-literal=AWS_ACCESS_KEY_ID="${AWS_ACCESS_KEY_ID:?not set}" \
+    --from-literal=AWS_SECRET_ACCESS_KEY="${AWS_SECRET_ACCESS_KEY:?not set}" \
+    --from-literal=AWS_SESSION_TOKEN="${AWS_SESSION_TOKEN:-}" \
+    --dry-run=client -o yaml | kubectl apply -f -
+  sed -e "s|__S3_BUCKET__|$BUCKET|" \
+      -e "s|__EXPECTED_SHA256_REGULARITE__|${EXPECTED_SHA256_REGULARITE:-}|" \
+      -e "s|__EXPECTED_SHA256_FREQUENTATION__|${EXPECTED_SHA256_FREQUENTATION:-}|" \
+      k8s/configmap-project.yaml | kubectl apply -f -
+}
+
+# wait_job NAME TIMEOUT_SECONDS: returns 0 when the Job succeeded, 1 when it failed or the timeout is reached
+wait_job() {
+  local job="$1" timeout="$2" waited=0 ok failed
+  while [ "$waited" -lt "$timeout" ]; do
+    ok=$(kubectl get job "$job" -o jsonpath='{.status.succeeded}')
+    failed=$(kubectl get job "$job" -o jsonpath='{.status.failed}')
+    [ "${ok:-0}" -ge 1 ] && return 0
+    [ "${failed:-0}" -ge 1 ] && return 1
+    sleep 5; waited=$((waited + 5))
+  done
+  echo "timeout: job $job not finished after ${timeout}s"; return 1
+}
+
+# run_job NAME TIMEOUT_SECONDS: waits for the Job, prints the image id (reproducibility) and the logs, keeps the status
+run_job() {
+  local status=0
+  wait_job "$1" "$2" || status=$?
+  echo "image id: $(kubectl get pods -l job-name="$1" -o jsonpath='{.items[0].status.containerStatuses[0].imageID}')"
+  kubectl logs "job/$1" || true
+  [ "$status" -eq 0 ] || echo "job $1 failed"
+  return "$status"
+}
+
+# The Spark Job clones the repository from GitHub: refuse to run code that is not pushed.
+check_pushed() {
+  if [ -n "$(git status --porcelain src)" ]; then
+    echo "uncommitted changes in src/: commit and push first, the Spark Job clones GitHub"; return 1
+  fi
+  git fetch --quiet origin
+  if [ -z "$(git branch -r --contains HEAD)" ]; then
+    echo "HEAD $(git rev-parse --short HEAD) is not on GitHub: push first"; return 1
+  fi
+}
+
+# SPARK_MODE=local runs spark-submit in the current shell (needs a machine with enough memory, not the vscode pod).
+# It prints the same SPARK_SUBMIT_SECONDS line as the Job.
+spark_local() {
+  local start end
+  start=$(date +%s.%N)
+  spark-submit --driver-memory "${DRIVER_MEMORY:-512m}" --master local[2] \
+    --conf spark.sql.session.timeZone=UTC --conf spark.ui.showConsoleProgress=false "$1"
+  end=$(date +%s.%N)
+  awk -v s="$start" -v e="$end" 'BEGIN {printf "SPARK_SUBMIT_SECONDS=%.2f\n", e - s}'
+}
+
+# spark_step NAME SCRIPT: runs a Spark script as the Kubernetes Job spark-NAME (k8s/job-spark.yaml)
+spark_step() {
+  if [ "${SPARK_MODE:-job}" = local ]; then spark_local "$2"; return; fi
+  check_pushed
+  apply_config
+  kubectl delete job "spark-$1" --ignore-not-found
+  sed -e "s|__STEP__|$1|g" -e "s|__SPARK_SCRIPT__|$2|" -e "s|__GIT_REF__|$(git rev-parse HEAD)|" \
+    k8s/job-spark.yaml | kubectl apply -f -
+  run_job "spark-$1" 900  # the image is large: the first pull can take minutes
+}

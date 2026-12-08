@@ -9,7 +9,8 @@ import os
 
 from pyspark.sql import SparkSession
 
-BUCKET = os.environ.get("S3_BUCKET", os.environ.get("KUBERNETES_NAMESPACE", ""))
+# same order as src/env.sh
+BUCKET = os.environ.get("S3_BUCKET") or os.environ.get("LAB_BUCKET_NAME") or os.environ.get("KUBERNETES_NAMESPACE", "")
 PREFIX = os.environ.get("S3_PREFIX", "project")
 BASE = os.environ.get("PROJECT_BASE", f"s3a://{BUCKET}/{PREFIX}")
 
