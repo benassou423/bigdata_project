@@ -71,8 +71,12 @@ spark_step() {
   if [ "${SPARK_MODE:-job}" = local ]; then spark_local "$2"; return; fi
   check_pushed
   apply_config
+  # git@github.com:x/y.git -> https://github.com/x/y.git (the pod has no ssh key)
+  local url
+  url="$(git remote get-url origin | sed -E -e 's|^git@([^:]+):|https://\1/|' -e 's|^ssh://git@|https://|')"
   kubectl delete job "spark-$1" --ignore-not-found
   sed -e "s|__STEP__|$1|g" -e "s|__SPARK_SCRIPT__|$2|" -e "s|__GIT_REF__|$(git rev-parse HEAD)|" \
+      -e "s|__GIT_URL__|$url|" \
     k8s/job-spark.yaml | kubectl apply -f -
   run_job "spark-$1" 900  # the image is large: the first pull can take minutes
 }

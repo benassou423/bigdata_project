@@ -1,7 +1,8 @@
-# Spark step (silver, gold or the schema benchmark) as a Kubernetes Job, template filled by src/run_pipeline.sh:
+# Spark step (silver, gold or the schema benchmark) as a Kubernetes Job, template filled by spark_step in src/jobs.sh:
 #   __STEP__          silver | gold | bench-schema      (name of the Job: spark-<step>)
 #   __SPARK_SCRIPT__  e.g. src/spark/silver.py
 #   __GIT_REF__       commit of this repository to run (the Job clones it from GitHub, so it must be pushed)
+#   __GIT_URL__       https URL of the origin remote (spark_step in src/jobs.sh converts an ssh URL)
 # Why a Job: inside the vscode pod (2000Mi limit, ~1 GB used by code-server) spark-submit gets OOM-killed.
 # The Job has its own memory. Same image as the vscode-pyspark service (Spark 4.1.1, hadoop-aws jars).
 # --master local[2] and --driver-memory 1g override /opt/spark/conf/spark-defaults.conf, which points to a
@@ -24,7 +25,7 @@ spec:
           args:
             - |
               set -eu
-              git clone --quiet https://github.com/benassou423/bigdata_project.git /tmp/p
+              git clone --quiet "$GIT_URL" /tmp/p
               cd /tmp/p
               git checkout --quiet "$GIT_REF"
               echo "commit $(git rev-parse --short HEAD) | $(date -u) | namespace $NAMESPACE"
@@ -35,6 +36,8 @@ spec:
               # read by src/bench/bench_engines.sh: wall time of spark-submit alone (JVM start included)
               awk -v s="$start" -v e="$end" 'BEGIN {printf "SPARK_SUBMIT_SECONDS=%.2f\n", e - s}'
           env:
+            - name: GIT_URL
+              value: "__GIT_URL__"
             - name: GIT_REF
               value: "__GIT_REF__"
             - name: SPARK_SCRIPT

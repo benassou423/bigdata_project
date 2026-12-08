@@ -3,7 +3,7 @@
 # Idempotent: every run overwrites the same keys. Run it with src/run_pipeline.sh ingest.
 # Reproducibility: if EXPECTED_SHA256_REGULARITE / EXPECTED_SHA256_FREQUENTATION are set (in the shell running
 # run_pipeline.sh, they end up in the ConfigMap project-config), the Job FAILS when a download has another sha256.
-# Snapshot used for the report (downloaded 2026-12-08T13:59:38Z):
+# Snapshot used for the report (downloaded by this Job on 2026-12-08 at 14:12 UTC, see evidence/logs/01_ingest.log):
 #   EXPECTED_SHA256_REGULARITE=ea35772466b6c14a601bd9618ade2fd62af6620b4a91ece529ef65ccf8e5a559   (2,909,048 bytes)
 #   EXPECTED_SHA256_FREQUENTATION=a5a18708a9a93f1b0ead9cc969368dd9e13b7b143855b909ac8086cf1cce0347 (214,414 bytes)
 # By hand (replace __S3_BUCKET__ and the two __EXPECTED_...__ placeholders of the ConfigMap, e.g. with sed):
@@ -54,6 +54,9 @@ spec:
                 echo "$size $sha" > "$WORK/$name.meta"
               }
 
+              # download start time, recorded in the manifest (the uploads below come after the downloads)
+              started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+
               # observed on 2026-12-08: 2,909,048 bytes and 214,414 bytes
               fetch regularite-mensuelle-tgv-aqst.csv "$URL_REGULARITE" 1000000 20000000 "${EXPECTED_SHA256_REGULARITE:-}"
               fetch frequentation-gares.csv "$URL_FREQUENTATION" 50000 2000000 "${EXPECTED_SHA256_FREQUENTATION:-}"
@@ -63,10 +66,9 @@ spec:
 
               read -r reg_size reg_sha < "$WORK/regularite-mensuelle-tgv-aqst.csv.meta"
               read -r freq_size freq_sha < "$WORK/frequentation-gares.csv.meta"
-              now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
               cat > "$WORK/_manifest.json" <<JSON
               {
-                "downloaded_at_utc": "$now",
+                "downloaded_at_utc": "$started",
                 "files": [
                   {"key": "$S3_PREFIX/bronze/regularite_tgv/regularite-mensuelle-tgv-aqst.csv", "url": "$URL_REGULARITE", "bytes": $reg_size, "sha256": "$reg_sha"},
                   {"key": "$S3_PREFIX/bronze/frequentation_gares/frequentation-gares.csv", "url": "$URL_FREQUENTATION", "bytes": $freq_size, "sha256": "$freq_sha"}

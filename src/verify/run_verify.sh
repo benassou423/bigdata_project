@@ -16,7 +16,7 @@ manifest="$(aws --endpoint-url "$ENDPOINT" s3 cp "$BASE/bronze/_manifest.json" -
 echo "$manifest"
 snapshot=OK
 for key in regularite_tgv/regularite-mensuelle-tgv-aqst.csv frequentation_gares/frequentation-gares.csv; do
-  expected="$(grep "bronze/$key" <<< "$manifest" | sed -E 's/.*"sha256": "([0-9a-f]+)".*/\1/')"
+  expected="$( (grep "bronze/$key" <<< "$manifest" || true) | sed -E 's/.*"sha256": "([0-9a-f]+)".*/\1/')"
   actual="$(aws --endpoint-url "$ENDPOINT" s3 cp "$BASE/bronze/$key" - | sha256sum | cut -d' ' -f1)"
   echo "$key sha256 $actual (manifest: $expected)"
   [ -n "$expected" ] && [ "$actual" = "$expected" ] || snapshot="WARNING: $key differs from the manifest, the data is not the downloaded snapshot"
@@ -31,4 +31,8 @@ out="$({ duckdb_secret_sql
          cat src/verify/verify_duckdb.sql; } | duckdb -bail -list 2>&1)" || status=$?
 echo "$out"
 [ "$status" -eq 0 ] || { echo "duckdb failed with exit code $status"; exit 1; }
-grep -q "^VERIFICATION OK" <<< "$out"
+# everything is printed above, so a failure still shows all the evidence
+if [ "$snapshot" != OK ] || ! grep -q "^VERIFICATION OK" <<< "$out"; then
+  echo "verify FAILED (snapshot: $snapshot)"
+  exit 1
+fi
