@@ -1,0 +1,23 @@
+=== step 01 ingest | 2026-12-08 14:12:32 UTC | bucket: user-b-assouline-ece | commit: b5dacfe
+secret/project-s3 unchanged
+configmap/project-config configured
+job.batch "ingest-bronze" deleted from user-b-assouline-ece namespace
+job.batch/ingest-bronze created
+image id: docker.io/amazon/aws-cli@sha256:5fd62223d23c67e52e126f203861ff79c77c53522db4fabf02c6afeee92b96c0
+2026-12-08T14:12:39Z regularite-mensuelle-tgv-aqst.csv bytes=2909048 sha256=ea35772466b6c14a601bd9618ade2fd62af6620b4a91ece529ef65ccf8e5a559
+2026-12-08T14:12:40Z frequentation-gares.csv bytes=214414 sha256=a5a18708a9a93f1b0ead9cc969368dd9e13b7b143855b909ac8086cf1cce0347
+Completed 2.8 MiB/2.8 MiB (5.8 MiB/s) with 1 file(s) remainingupload: ../tmp/ingest/regularite-mensuelle-tgv-aqst.csv to s3://user-b-assouline-ece/project/bronze/regularite_tgv/regularite-mensuelle-tgv-aqst.csv
+Completed 209.4 KiB/209.4 KiB (771.2 KiB/s) with 1 file(s) remainingupload: ../tmp/ingest/frequentation-gares.csv to s3://user-b-assouline-ece/project/bronze/frequentation_gares/frequentation-gares.csv
+{
+  "downloaded_at_utc": "2026-12-08T14:13:23Z",
+  "files": [
+    {"key": "project/bronze/regularite_tgv/regularite-mensuelle-tgv-aqst.csv", "url": "https://ressources.data.sncf.com/api/explore/v2.1/catalog/datasets/regularite-mensuelle-tgv-aqst/exports/csv?delimiter=%3B", "bytes": 2909048, "sha256": "ea35772466b6c14a601bd9618ade2fd62af6620b4a91ece529ef65ccf8e5a559"},
+    {"key": "project/bronze/frequentation_gares/frequentation-gares.csv", "url": "https://ressources.data.sncf.com/api/explore/v2.1/catalog/datasets/frequentation-gares/exports/csv?delimiter=%3B", "bytes": 214414, "sha256": "a5a18708a9a93f1b0ead9cc969368dd9e13b7b143855b909ac8086cf1cce0347"}
+  ],
+  "total_bytes": 3123462
+}
+Completed 695 Bytes/695 Bytes (3.0 KiB/s) with 1 file(s) remainingupload: ../tmp/ingest/_manifest.json to s3://user-b-assouline-ece/project/bronze/_manifest.json
+2026-12-08 14:13:44        695 project/bronze/_manifest.json
+2026-12-08 14:13:20     214414 project/bronze/frequentation_gares/frequentation-gares.csv
+2026-12-08 14:12:59    2909048 project/bronze/regularite_tgv/regularite-mensuelle-tgv-aqst.csv
+=== step 01 ingest finished | 2026-12-08 14:14:15 UTC

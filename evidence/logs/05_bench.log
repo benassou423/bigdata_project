@@ -1,0 +1,66 @@
+=== step 05 bench | 2026-12-08 14:25:45 UTC | bucket: user-b-assouline-ece | commit: bfe02e7
+2026-12-08T14:25:49Z bucket=user-b-assouline-ece
+bronze CSV (regularite)                 2909048 bytes    1 file(s)
+silver Parquet (regularite)             1245184 bytes   11 file(s)
+Parquet is 42.8% of the CSV size (compression ratio 2.3x)
+Note: silver also holds typed columns (month, route, flags...) and is split into one folder per year.
+2026-12-08T14:25:49Z bucket=user-b-assouline-ece
+run 1 spark  silver+gold: spark-submit 130.86s, job total 156.53s
+run 1 duckdb yearly table: 0.98s
+run 2 spark  silver+gold: spark-submit 127.43s, job total 150.75s
+run 2 duckdb yearly table: 0.82s
+run 3 spark  silver+gold: spark-submit 132.22s, job total 156.15s
+run 3 duckdb yearly table: 0.93s
+median spark  spark-submit (silver + gold, 6 outputs): 130.86s
+median spark  job total (silver + gold)              : 156.15s
+median duckdb (yearly table only)                    : 0.93s
+secret/project-s3 unchanged
+configmap/project-config unchanged
+job.batch/spark-bench-schema created
+image id: docker.io/inseefrlab/onyxia-vscode-pyspark@sha256:74f24c7ceb55b144b084bb3f22e032ec9df139a3e19c73f53a86461fcade6be6
+commit bfe02e7 | Tue Dec  8 02:33:41 PM UTC 2026 | namespace user-b-assouline-ece
+WARNING: Using incubator modules: jdk.incubator.vector
+
+=== Inferred schema (inferSchema=True)
+first column name: 'date' (contains the BOM if it starts with \ufeff)
+  'date'                                        timestamp
+  'service'                                     string
+  'gare_depart'                                 string
+  'gare_arrivee'                                string
+  'duree_moyenne'                               int
+  'nb_train_prevu'                              int
+  'nb_annulation'                               int
+  'commentaire_annulation'                      string
+  'nb_train_depart_retard'                      int
+  'retard_moyen_depart'                         double
+  'retard_moyen_tous_trains_depart'             double
+  'commentaire_retards_depart'                  string
+  'nb_train_retard_arrivee'                     int
+  'retard_moyen_arrivee'                        double
+  'retard_moyen_tous_trains_arrivee'            double
+  'commentaires_retard_arrivee'                 string
+  'nb_train_retard_sup_15'                      int
+  'retard_moyen_trains_retard_sup15'            double
+  'nb_train_retard_sup_30'                      int
+  'nb_train_retard_sup_60'                      int
+  'prct_cause_externe'                          double
+  'prct_cause_infra'                            double
+  'prct_cause_gestion_trafic'                   double
+  'prct_cause_materiel_roulant'                 double
+  'prct_cause_gestion_gare'                     double
+  'prct_cause_prise_en_charge_voyageurs'        double
+
+'date' inferred as: timestamp (the explicit schema keeps the text '2018-01' and silver.py builds the month date)
++-------------------+
+|               date|
++-------------------+
+|2018-01-01 00:00:00|
+|2018-01-01 00:00:00|
++-------------------+
+
+
+inferSchema=True : 1.62s median of 3 (rows: 12907), reads the file twice (one pass to infer, one to load)
+explicit schema  : 0.67s median of 3 (rows: 12907)
+speed-up: 2.4x
+SPARK_SUBMIT_SECONDS=31.83
+=== step 05 bench finished | 2026-12-08 14:34:21 UTC
