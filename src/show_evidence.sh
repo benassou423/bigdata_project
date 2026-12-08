@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prints one evidence screen, sized for one terminal screenshot (about 38 lines of at most 150 characters), with a
+# Prints one evidence screen, sized for one terminal screenshot (about 38 lines of at most 136 characters), with a
 # banner that shows the namespace, the UTC time and the commit. The screenshots of evidence/ are taken from this output.
 # Usage: ./src/show_evidence.sh NN     (run it in the terminal of the Onyxia service, S3 credentials exported)
 #   01 ingest Job            02 raw data in S3          03 Spark Job silver     04 Spark Job gold
@@ -12,7 +12,7 @@ source src/env.sh
 ENDPOINT="https://$AWS_S3_ENDPOINT"
 LOGS=evidence/logs
 
-short() { cut -c1-150; }                  # one terminal line
+short() { sed -E 's/ +(\|?)$/\1/' | cut -c1-136; }  # one terminal line (no padding before the last |)
 pick() { grep -E "$@" || true; }          # grep -E that does not fail when nothing matches
 # long object hashes: part-00000-<uuid>-c000... -> part-00000-...-c000...
 trim_hash() { sed -E 's/(part-[0-9]+)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/\1-.../'; }
