@@ -49,9 +49,11 @@ spec:
             - secretRef:
                 name: project-s3
           resources:
+            # The namespace quota allows only 1 CPU / 1Gi of requests in total and the vscode pod already
+            # requests 200m / 400Mi, so the Job requests little and relies on its limits (2 CPU / 2000Mi).
             requests:
               cpu: 500m
-              memory: 1Gi
+              memory: 512Mi
             limits:
               cpu: "2"
               memory: 2000Mi
