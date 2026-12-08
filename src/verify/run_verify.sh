@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Verification in two parts, fails if one of them fails:
-#   1. snapshot: the two bronze files still have the sha256 recorded in bronze/_manifest.json by the ingest Job
+#   1. snapshot: the two bronze files still have the sha256 recorded in bronze/_manifest.json by the ingest Job or the snapshot step
 #   2. verify_duckdb.sql with the DuckDB CLI: recomputes the results from the raw CSV and compares them with gold,
 #      must print "VERIFICATION OK".
 # S3 access: a temporary DuckDB secret built from the credentials exported in the shell (no persistent secret).

@@ -1,6 +1,6 @@
 # Non-secret settings of the project, read by the ingest Job and the Spark Jobs (envFrom).
-# The S3 credentials are NOT here: they live in the Secret "project-s3" (see src/run_pipeline.sh).
-# src/run_pipeline.sh replaces the three __PLACEHOLDERS__ with sed before applying this file:
+# The S3 credentials are NOT here: they live in the Secret "project-s3" (apply_config in src/jobs.sh).
+# apply_config (src/jobs.sh) replaces the three __PLACEHOLDERS__ with sed before applying this file:
 #   __S3_BUCKET__  the bucket of the student (one source of truth: src/env.sh), so that nobody else writes into it
 #   __EXPECTED_SHA256_REGULARITE__ / __EXPECTED_SHA256_FREQUENTATION__  optional, empty = no check (see the ingest Job)
 apiVersion: v1

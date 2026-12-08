@@ -1,7 +1,7 @@
 """Schema benchmark: reading the raw regularite CSV with inferSchema=True against an explicit schema.
 
-Prints the time of both options (median of 3 runs of a full count) and the schema Spark infers, to show that
-whether the first column name carries the BOM, and which type Spark guesses for the 'date' column (months like 2018-01).
+Prints the time of both options (median of 3 runs of a full count) and the schema Spark infers, to show
+whether the first column name carries the BOM and which type Spark guesses for the 'date' column (months like 2018-01).
 
 Run: src/run_pipeline.sh bench (Kubernetes Job), or spark-submit --master local[2] src/bench/bench_schema.py
 """

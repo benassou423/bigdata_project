@@ -1,4 +1,4 @@
-# Shared settings, sourced by run_pipeline.sh, verify/run_verify.sh and the bench scripts.
+# Shared settings, sourced by every script of src/ (directly or through jobs.sh).
 # The bucket is derived once here, so that Kubernetes, Spark, DuckDB and the benchmarks all use the same one.
 # Order: S3_BUCKET, then LAB_BUCKET_NAME (set by Onyxia), then the namespace (= bucket name on this platform).
 BUCKET="${S3_BUCKET:-${LAB_BUCKET_NAME:-${KUBERNETES_NAMESPACE:?no bucket: set S3_BUCKET}}}"

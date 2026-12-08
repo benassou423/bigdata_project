@@ -1,3 +1,5 @@
+-- The 26-column CSV map below is copied on purpose in report_facts.sql and bench/duckdb_pipeline.sql: each DuckDB
+-- script stays readable on its own and independent of the Spark code; keep the copies identical.
 -- Independent check of the Spark gold tables: recompute the results with DuckDB directly from the RAW bronze CSV
 -- (not from silver), re-implementing the data quality rules, the station matching and the statistics in SQL,
 -- then compare with the Spark Parquet files. One line "CHECK <name>: OK (<n> rows compared)" per check, then
