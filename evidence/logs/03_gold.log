@@ -1,12 +1,12 @@
-=== step 03 gold | 2026-12-08 14:24:01 UTC | bucket: user-b-assouline-ece | commit: 05780dc
+=== step 03 gold | 2026-12-08 17:05:54 UTC | bucket: user-b-assouline-ece | commit: 199d248
 secret/project-s3 unchanged
 configmap/project-config unchanged
 job.batch "spark-gold" deleted from user-b-assouline-ece namespace
 job.batch/spark-gold created
 image id: docker.io/inseefrlab/onyxia-vscode-pyspark@sha256:74f24c7ceb55b144b084bb3f22e032ec9df139a3e19c73f53a86461fcade6be6
-commit 05780dc | Tue Dec  8 02:24:05 PM UTC 2026 | namespace user-b-assouline-ece
+commit 199d248 | Tue Dec  8 05:06:00 PM UTC 2026 | namespace user-b-assouline-ece
 WARNING: Using incubator modules: jdk.incubator.vector
-14:24:27.196 [Thread-4] WARN  org.apache.spark.util.SparkStringUtils - Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+17:06:22.351 [Thread-4] WARN  org.apache.spark.util.SparkStringUtils - Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
 
 === gold/yearly_punctuality
 +----+-------------+-------------+----------------+---------------+-------------+--------+-------------+-------------+------------+------------+------------+--------------+--------------------+------------------------+-------------------+------------------------+------------------------+
@@ -43,13 +43,13 @@ WARNING: Using incubator modules: jdk.incubator.vector
 
 
 === gold/routes_2025
-14:24:46.725 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:46.729 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:46.732 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:47.489 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:47.492 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:47.746 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:47.747 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:42.035 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:42.040 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:42.044 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:43.175 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:43.179 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:43.353 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:43.355 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
 +----+-------------------------------------------+------------------------------+--------------------------+---------------+-------------+--------+-------------------------+
 |rank|route                                      |departure_station             |arrival_station           |trains_operated|late_arrivals|pct_late|avg_delay_late_trains_min|
 +----+-------------------------------------------+------------------------------+--------------------------+---------------+-------------+--------+-------------------------+
@@ -115,12 +115,12 @@ WARNING: Using incubator modules: jdk.incubator.vector
 |60  |PARIS LYON - VALENCE ALIXAN TGV            |PARIS LYON                    |VALENCE ALIXAN TGV        |4924           |649          |13.18   |40.6                     |
 +----+-------------------------------------------+------------------------------+--------------------------+---------------+-------------+--------+-------------------------+
 only showing top 60 rows
-14:24:48.339 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:48.341 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:48.889 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:48.906 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:49.308 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:49.310 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:44.092 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:44.096 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:44.522 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:44.527 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:44.704 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:44.707 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
 
 === gold/departure_stations_2025
 +------------------------------+---------------+-------------+--------+--------------------+------------+--------------------------------------------------+
@@ -181,43 +181,43 @@ only showing top 60 rows
 
 
 === gold/traffic_delay_correlation_2025
-14:24:56.187 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:56.187 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:56.209 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:56.209 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:56.569 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:56.570 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:56.573 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:56.573 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:57.023 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:57.023 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:57.025 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:57.025 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:57.214 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:57.214 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:57.216 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:57.216 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:51.971 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:51.972 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:51.994 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:51.994 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:52.306 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:52.307 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:52.309 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:52.310 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:52.733 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:52.734 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:52.737 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:52.738 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:52.930 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:52.931 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:52.933 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:52.933 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
 +----------+-------+---------+------------------------+--------+----------+-------------------------+-------------------+
 |n_stations|pearson|t_pearson|significant_5pct_pearson|spearman|t_spearman|significant_5pct_spearman|pearson_log_traffic|
 +----------+-------+---------+------------------------+--------+----------+-------------------------+-------------------+
 |49        |-0.178 |-1.24    |false                   |-0.039  |-0.27     |false                    |-0.172             |
 +----------+-------+---------+------------------------+--------+----------+-------------------------+-------------------+
 
-14:24:58.279 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:58.280 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:58.284 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:58.285 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:58.542 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:58.543 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:58.547 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:58.547 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:58.915 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:58.916 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:58.919 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:58.919 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:59.126 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:59.126 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:59.129 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-14:24:59.129 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
-SPARK_SUBMIT_SECONDS=56.09
-=== step 03 gold finished | 2026-12-08 14:25:07 UTC
+17:06:54.340 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:54.341 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:54.343 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:54.344 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:54.675 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:54.675 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:54.679 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:54.680 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:55.012 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:55.013 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:55.015 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:55.016 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:55.133 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:55.133 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:55.135 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+17:06:55.135 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+SPARK_SUBMIT_SECONDS=57.03
+=== step 03 gold finished | 2026-12-08 17:07:01 UTC

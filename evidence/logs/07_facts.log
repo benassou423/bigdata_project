@@ -1,0 +1,32 @@
+=== step 07 facts | 2026-12-08 17:07:11 UTC | bucket: user-b-assouline-ece | commit: 199d248
+[90m-- Loading resources from /home/onyxia/.duckdbrc
+[00mtrue
+FACT raw_rows = 12907
+FACT multiline_comment_rows = 351
+FACT quarantined_rows = 73
+FACT quarantined_rows_2020_04 = 50
+FACT example_2020_04_PARIS_MONTPARNASSE_ST_MALO_scheduled_cancelled = 0 scheduled, 8 cancelled
+FACT apparent_duplicate_pairs = 42
+FACT apparent_duplicate_rows = 84
+FACT apparent_duplicate_months = 2025-07 2025-08 2025-09
+FACT apparent_duplicate_pairs_with_two_services = 42
+FACT duplicate_rows_on_key_month_service_route = 0
+FACT example_2025_07_PARIS_LYON_DIJON_VILLE_trains_by_service = International 194, National 217
+FACT cancelled_trains_2018_04 = 11841
+FACT cancelled_trains_2018_05 = 8860
+FACT cancelled_trains_2018_06 = 5477
+FACT cancelled_trains_2018_peak_month = 04
+FACT cancelled_trains_april_other_years_max_year_value = 2021 11611
+FACT routes_2025_ranked = 104
+FACT routes_2025_best_route = STRASBOURG - NANTES
+FACT routes_2025_best_route_pct_late = 7.88
+FACT routes_2025_worst_route = MACON LOCHE - PARIS LYON
+FACT routes_2025_worst_route_pct_late = 30.58
+FACT cause_percentages_weighted_sum_2018_pct_without_normalisation = 97.1
+FACT example_2018_03_MARSEILLE_ST_CHARLES_TOURCOING_causes_sum = 0.0
+FACT example_2018_01_GRENOBLE_PARIS_LYON_late_over_15_vs_late = 25 vs 23
+FACT example_2019_11_NIMES_PARIS_LYON_mean_delay_late_trains_min = -40.1
+FACT months_in_2026 = 9
+FACT mapping_file_distinct_stations = 14
+FACT PARIS_VAUGIRARD_national_departures_2025 = 0
+=== step 07 facts finished | 2026-12-08 17:07:11 UTC
