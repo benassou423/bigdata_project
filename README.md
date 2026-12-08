@@ -6,7 +6,7 @@
 for one Job at a time (limits 2 CPU / 2000Mi, requests 500m / 512Mi), internet from the pods (SNCF API, GitHub), the
 temporary S3 credentials of Onyxia exported in the shell. Bucket: `S3_BUCKET`, else `LAB_BUCKET_NAME`, else the namespace.
 
-**Dataset.** SNCF open data, Open Database License, downloaded on 2026-12-08 at 14:12:39 UTC by the ingest Job
+**Dataset.** SNCF open data, Open Database License, downloaded on 2026-12-08 at 17:03:04 UTC by the ingest Job of the final run (same sha256 as at 14:12:39)
 (`evidence/logs/01_ingest.log`), 3,123,462 bytes in total, copy in `data/snapshot/`:
 - *Régularité mensuelle TGV par liaisons* (SNCF Voyageurs / AQST),
   <https://ressources.data.sncf.com/explore/dataset/regularite-mensuelle-tgv-aqst/>, 2,909,048 bytes, 12,907 route-months;
