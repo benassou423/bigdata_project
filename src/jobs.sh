@@ -4,6 +4,12 @@ source src/env.sh
 
 # Secret (temporary S3 credentials, rebuilt at every run, kubectl does not print them) and ConfigMap (bucket...).
 apply_config() {
+  # Fail fast if the credentials of the shell are expired: the Jobs would otherwise fail later with a 403.
+  aws --endpoint-url "https://$AWS_S3_ENDPOINT" s3 ls "s3://$BUCKET/" >/dev/null || {
+    echo "S3 credentials of this shell are invalid or expired: paste the S3 profile of Onyxia again, then"
+    echo '  eval "$(aws configure export-credentials --profile default --format env)"'
+    return 1
+  }
   kubectl create secret generic project-s3 \
     --from-literal=AWS_ACCESS_KEY_ID="${AWS_ACCESS_KEY_ID:?not set}" \
     --from-literal=AWS_SECRET_ACCESS_KEY="${AWS_SECRET_ACCESS_KEY:?not set}" \
