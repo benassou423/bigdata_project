@@ -8,7 +8,7 @@ and writes:
   silver/departure_station_traffic_2025 link between TGV departure stations and the attendance file
   silver/_dq_summary/                   one CSV with the count of every rule (used in the report)
 
-Run: spark-submit --driver-memory 512m --master local[2] src/spark/silver.py
+Run: src/run_pipeline.sh silver (Kubernetes Job), or spark-submit --master local[2] src/spark/silver.py
 """
 
 import os
@@ -51,10 +51,9 @@ FREQUENTATION_SCHEMA = StructType(
     ]
 )
 
-CAUSE_COLUMNS = [
-    "prct_cause_externe", "prct_cause_infra", "prct_cause_gestion_trafic",
-    "prct_cause_materiel_roulant", "prct_cause_gestion_gare", "prct_cause_prise_en_charge_voyageurs",
-]
+# Same file read as text: used to count the values that fail to parse as numbers (see main)
+STRING_SCHEMA = StructType([StructField(f.name, S) for f in REGULARITE_SCHEMA])
+NUMERIC_COLUMNS = [f.name for f in REGULARITE_SCHEMA if f.dataType != S]
 
 MAPPING_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "config", "station_mapping_manual.csv")
 
@@ -113,7 +112,7 @@ def build_regularite(raw):
 
 def main():
     spark = get_spark("project-silver")
-    summary = []  # rows of the DQ summary: (rule, rows_affected, action)
+    summary = []  # rows of the DQ summary, see below
 
     # ---------------------------------------------------------------- regularite
     bronze_csv = path("bronze", "regularite_tgv", "regularite-mensuelle-tgv-aqst.csv")
@@ -124,46 +123,43 @@ def main():
     n_read = typed.count()
     n_bad_month = typed.filter(F.col("month").isNull()).count()
     print(f"BOM check: rows with an unparseable month = {n_bad_month} (0 means the first column is read correctly despite the BOM)")
-    summary.append(("rows_read", n_read, "none"))
-    summary.append(("unparseable_month", n_bad_month, "none expected (check of the BOM and of the date format)"))
+    # summary rows: (rule, rows_read = all rows read, rows_kept = rows in silver or None, action)
+    summary.append(("rows_read", n_read, None, "none"))
+    summary.append(("unparseable_month", n_bad_month, None, "none expected (check of the BOM and of the date format)"))
 
-    # Blocking rules (quarantine). Each row gets the FIRST rule it breaks.
-    no_train = F.col("trains_scheduled").isNull() | (F.col("trains_scheduled") == 0)
+    # Values that fail to parse: a non-empty text that becomes null once cast to its number type.
+    # The file is read a second time with only text columns and the non-empty values are counted column by column.
+    raw_text = read_csv(spark, bronze_csv, STRING_SCHEMA)
+    non_empty = raw_text.agg(*[F.count(F.when(F.trim(F.col(c)) != "", 1)).alias(c) for c in NUMERIC_COLUMNS]).first()
+    parsed = raw.agg(*[F.count(c).alias(c) for c in NUMERIC_COLUMNS]).first()
+    for c in NUMERIC_COLUMNS:
+        summary.append((f"parse_failures:{c}", non_empty[c] - parsed[c], None, "none expected: a non-empty text that is not a number"))
+
+    # Blocking rules (quarantine). Each row gets the FIRST rule it breaks. A null count cannot be compared, so null
+    # counts come first and have their own reason.
+    null_counts = F.col("trains_scheduled").isNull() | F.col("trains_cancelled").isNull() | F.col("trains_late_arrival").isNull()
+    no_train = F.col("trains_scheduled") == 0
     cancel_gt_sched = F.col("trains_cancelled") > F.col("trains_scheduled")
     late_gt_operated = F.col("trains_late_arrival") > F.col("trains_operated")
     dq_reason = (
-        F.when(no_train, "no_scheduled_train")
+        F.when(null_counts, "null_counts")
+        .when(no_train, "no_scheduled_train")
         .when(cancel_gt_sched, "cancellations_exceed_scheduled")
         .when(late_gt_operated, "late_arrivals_exceed_operated")
     )
     flagged = typed.withColumn("dq_reason", dq_reason)
 
-    # Non-blocking flags, kept as boolean columns in silver
-    cause_sum = sum(F.coalesce(F.col(c), F.lit(0.0)) for c in [
-        "pct_cause_external", "pct_cause_infrastructure", "pct_cause_traffic_management",
-        "pct_cause_rolling_stock", "pct_cause_station_management", "pct_cause_passenger_handling"])
+    # Non-blocking flags, kept as boolean columns in silver.
+    # pct_cause_total = sum of the 6 cause percentages (a missing cause counts as 0), used by gold to normalise them.
     flagged = (
-        flagged.withColumn("dq_causes_not_100", F.abs(cause_sum - 100) > 1)
+        flagged.withColumn("pct_cause_total", sum(F.coalesce(F.col(c), F.lit(0.0)) for c in [
+            "pct_cause_external", "pct_cause_infrastructure", "pct_cause_traffic_management",
+            "pct_cause_rolling_stock", "pct_cause_station_management", "pct_cause_passenger_handling"]))
+        .withColumn("dq_causes_not_100", F.abs(F.col("pct_cause_total") - 100) > 1)
         .withColumn("dq_negative_mean_delay", F.col("avg_delay_arrival_late_min") < 0)
         .withColumn("dq_zero_duration", F.col("avg_duration_min") <= 0)
+        .withColumn("dq_late15_gt_late", F.col("late_over_15") > F.col("trains_late_arrival"))
     )
-
-    # Counts of each rule over ALL rows read: a row can break several rules, so the lines can overlap
-    counts = flagged.agg(
-        F.sum(no_train.cast("int")), F.sum(cancel_gt_sched.cast("int")), F.sum(late_gt_operated.cast("int")),
-        F.sum(F.col("dq_reason").isNotNull().cast("int")),
-        F.sum(F.col("dq_causes_not_100").cast("int")), F.sum(F.col("dq_negative_mean_delay").cast("int")),
-        F.sum(F.col("dq_zero_duration").cast("int")),
-    ).first()
-    summary += [
-        ("no_scheduled_train (trains_scheduled null or 0)", counts[0], "quarantine"),
-        ("cancellations_exceed_scheduled", counts[1], "quarantine"),
-        ("late_arrivals_exceed_operated", counts[2], "quarantine"),
-        ("quarantined_rows_total (distinct rows, first rule wins)", counts[3], "written to quarantine/regularite_tgv"),
-        ("dq_causes_not_100 (|sum of 6 causes - 100| > 1)", counts[4], "kept, flag column"),
-        ("dq_negative_mean_delay (avg_delay_arrival_late_min < 0)", counts[5], "kept, flag column"),
-        ("dq_zero_duration (avg_duration_min <= 0)", counts[6], "kept, flag column"),
-    ]
 
     quarantine = flagged.filter(F.col("dq_reason").isNotNull())
     quarantine.coalesce(1).write.mode("overwrite").parquet(path("quarantine", "regularite_tgv"))
@@ -181,8 +177,34 @@ def main():
     silver = valid.withColumn("rn", F.row_number().over(order)).filter("rn = 1").drop("rn").cache()
     n_silver = silver.count()
     n_valid = valid.count()
-    summary.append(("duplicate_key (month, service, departure, arrival)", n_valid - n_silver, "removed (row_number, rule above)"))
-    summary.append(("silver_rows_written", n_silver, "silver/regularite_tgv partitioned by year"))
+    summary.append(("duplicate_key (month, service, departure, arrival)", n_valid - n_silver, 0, "removed (row_number, rule above)"))
+    summary.append(("silver_rows_written", n_read, n_silver, "silver/regularite_tgv partitioned by year"))
+
+    # Each rule counted on ALL rows read (a row can break several rules, so these lines can overlap) and on the rows
+    # kept in silver, so that a flag is not read as if it described the final table. Quarantine rules keep 0 rows.
+    quarantine_rules = {
+        "null_counts (scheduled, cancelled or late arrivals is null)": null_counts,
+        "no_scheduled_train (trains_scheduled = 0)": no_train,
+        "cancellations_exceed_scheduled": cancel_gt_sched,
+        "late_arrivals_exceed_operated": late_gt_operated,
+    }
+    flag_rules = {
+        "dq_causes_not_100 (|sum of 6 causes - 100| > 1)": "dq_causes_not_100",
+        "dq_negative_mean_delay (avg_delay_arrival_late_min < 0)": "dq_negative_mean_delay",
+        "dq_zero_duration (avg_duration_min <= 0)": "dq_zero_duration",
+        "dq_late15_gt_late (late_over_15 > trains_late_arrival)": "dq_late15_gt_late",
+    }
+    read_counts = flagged.agg(
+        F.sum(F.col("dq_reason").isNotNull().cast("int")),
+        *[F.sum(cond.cast("int")) for cond in quarantine_rules.values()],
+        *[F.sum(F.col(flag).cast("int")) for flag in flag_rules.values()],
+    ).first()
+    kept_counts = silver.agg(*[F.sum(F.col(flag).cast("int")) for flag in flag_rules.values()]).first()
+    summary.append(("quarantined_rows_total (distinct rows, first rule wins)", read_counts[0], 0, "written to quarantine/regularite_tgv"))
+    for i, rule in enumerate(quarantine_rules, start=1):
+        summary.append((rule, read_counts[i], 0, "quarantine"))
+    for i, rule in enumerate(flag_rules):
+        summary.append((rule, read_counts[1 + len(quarantine_rules) + i], kept_counts[i], "kept, flag column"))
     silver.write.mode("overwrite").partitionBy("year").parquet(path("silver", "regularite_tgv"))
 
     # ---------------------------------------------------------------- stations
@@ -195,47 +217,71 @@ def main():
         F.col("direction_regionale_gares").alias("regional_direction"),
         F.col("total_voyageurs_2025").cast("long").alias("total_voyageurs_2025"),
     ).cache()
-    summary.append(("stations_written", stations.count(), "silver/stations"))
+    summary.append(("stations_written", stations.count(), None, "silver/stations"))
     stations.write.mode("overwrite").parquet(path("silver", "stations"))
 
     # ---------------------------------------------------------------- station mapping
-    deps = silver.select("departure_station").distinct().withColumn("station_key", normalize(F.col("departure_station")))
+    # Departure stations used in gold: the national departures of 2025.
+    deps = (
+        silver.filter((F.col("year") == 2025) & (F.col("service") == "National"))
+        .select("departure_station").distinct()
+        .withColumn("station_key", normalize(F.col("departure_station")))
+    )
 
-    # Manual mapping: one or several attendance stations per TGV station, counts summed.
+    # Manual mapping: one or several attendance stations per TGV station (their counts are summed).
     mapping = spark.read.csv("file://" + os.path.abspath(MAPPING_FILE), sep=";", header=True, encoding="UTF-8")
     unknown = mapping.join(stations, mapping.frequentation_station == stations.station_name, "left_anti")
     if unknown.count() > 0:
         unknown.show(truncate=False)
         raise ValueError("station_mapping_manual.csv names a station that is not in the attendance file")
-    manual = (
-        mapping.join(stations, mapping.frequentation_station == stations.station_name)
-        .groupBy(F.col("aqst_station").alias("departure_station"))
-        .agg(F.concat_ws(" + ", F.sort_array(F.collect_list("station_name"))).alias("manual_names"),
-             F.sum("total_voyageurs_2025").alias("manual_total"))
-    )
-    # Automatic match on the normalized name.
-    auto = stations.groupBy(F.col("station_name_normalized").alias("station_key")).agg(
-        F.concat_ws(" + ", F.sort_array(F.collect_list("station_name"))).alias("auto_names"),
-        F.sum("total_voyageurs_2025").alias("auto_total"))
+    all_aqst = silver.select("departure_station").distinct()  # any year, any service
+    unknown = mapping.join(all_aqst, mapping.aqst_station == all_aqst.departure_station, "left_anti")
+    if unknown.count() > 0:
+        unknown.show(truncate=False)
+        raise ValueError("station_mapping_manual.csv names an aqst_station that is not a departure station of the AQST file")
 
-    traffic = (
-        deps.join(manual, "departure_station", "left").join(auto, "station_key", "left")
-        .select(
-            F.col("departure_station").alias("aqst_station"),
-            F.coalesce("manual_names", "auto_names").alias("matched_stations"),
-            F.when(F.col("manual_names").isNotNull(), "manual")
-            .when(F.col("auto_names").isNotNull(), "auto").otherwise("unmatched").alias("match_method"),
-            F.coalesce("manual_total", "auto_total").alias("total_voyageurs_2025"),
-        )
+    # One link (aqst_station, attendance station) per match: the manual mapping when there is one, else the match on the
+    # normalized name. A mapping row for a station without 2025 national departures (PARIS VAUGIRARD) is not used.
+    manual_links = (
+        mapping.join(deps, mapping.aqst_station == deps.departure_station)
+        .join(stations, mapping.frequentation_station == stations.station_name)
+        .select("departure_station", "station_name", "total_voyageurs_2025", F.lit("manual").alias("match_method"))
+    )
+    auto_links = (
+        deps.join(manual_links.select("departure_station").distinct(), "departure_station", "left_anti")
+        .join(stations, deps.station_key == stations.station_name_normalized)
+        .select("departure_station", "station_name", "total_voyageurs_2025", F.lit("auto").alias("match_method"))
+    )
+    links = manual_links.unionByName(auto_links).cache()
+
+    # An attendance station counted for two different TGV stations would count its passengers twice.
+    shared = links.groupBy("station_name").agg(F.countDistinct("departure_station").alias("n")).filter("n > 1")
+    if shared.count() > 0:
+        shared.show(truncate=False)
+        raise ValueError("an attendance station is matched to several AQST departure stations")
+
+    matched = links.groupBy("departure_station").agg(
+        F.concat_ws(" + ", F.sort_array(F.collect_list("station_name"))).alias("matched_stations"),
+        F.first("match_method").alias("match_method"),
+        F.sum("total_voyageurs_2025").alias("total_voyageurs_2025"),
+    )
+    traffic = deps.join(matched, "departure_station", "left").select(
+        F.col("departure_station").alias("aqst_station"),
+        "matched_stations",
+        F.coalesce("match_method", F.lit("unmatched")).alias("match_method"),
+        "total_voyageurs_2025",
     )
     traffic.coalesce(1).write.mode("overwrite").parquet(path("silver", "departure_station_traffic_2025"))
     print("\n=== departure_station_traffic_2025")
     traffic.orderBy("match_method", "aqst_station").show(100, truncate=False)
     for method, n in traffic.groupBy("match_method").count().collect():
-        summary.append((f"station_match_{method} (departure stations)", n, "silver/departure_station_traffic_2025"))
+        summary.append((f"station_match_{method} (2025 national departure stations)", n, None, "silver/departure_station_traffic_2025"))
 
     # ---------------------------------------------------------------- DQ summary
-    summary_df = spark.createDataFrame([(r, int(n), a) for r, n, a in summary], ["rule", "rows_affected", "action"])
+    summary_df = spark.createDataFrame(
+        [(r, int(n), None if k is None else int(k), a) for r, n, k, a in summary],
+        "rule string, rows_read long, rows_kept_in_silver long, action string",
+    )
     print("\n=== Data quality summary")
     summary_df.show(100, truncate=False)
     summary_df.coalesce(1).write.mode("overwrite").option("header", True).csv(path("silver", "_dq_summary"))
