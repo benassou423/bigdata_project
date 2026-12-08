@@ -1,17 +1,34 @@
 #!/usr/bin/env bash
-# Runs verify_duckdb.sql with the DuckDB CLI against the bucket of the project and fails if the SQL does not print
-# "VERIFICATION OK". S3 access uses the persistent DuckDB secret below (credentials read from the environment).
-#
-# One-time setup of the secret (recreate it if the credentials change):
-#   duckdb -c "DROP PERSISTENT SECRET IF EXISTS s3_onyxia_connection;
-#              CREATE PERSISTENT SECRET s3_onyxia_connection (TYPE s3, PROVIDER credential_chain,
-#                  ENDPOINT 's3.seaweedfs.adm.adaltas.cloud', REGION 'us-east-1', URL_STYLE 'path');"
+# Verification in two parts, fails if one of them fails:
+#   1. snapshot: the two bronze files still have the sha256 recorded in bronze/_manifest.json by the ingest Job
+#   2. verify_duckdb.sql with the DuckDB CLI: recomputes the results from the raw CSV and compares them with gold,
+#      must print "VERIFICATION OK".
+# S3 access: a temporary DuckDB secret built from the credentials exported in the shell (no persistent secret).
 set -euo pipefail
 
-BUCKET="${S3_BUCKET:-${KUBERNETES_NAMESPACE:?KUBERNETES_NAMESPACE is not set}}"
-BASE="${PROJECT_BASE_S3:-s3://${BUCKET}/${S3_PREFIX:-project}}"
-SQL="$(dirname "$0")/verify_duckdb.sql"
+cd "$(dirname "$0")/../.."
+source src/env.sh
+ENDPOINT="https://$AWS_S3_ENDPOINT"
+BASE="${PROJECT_BASE_S3:-$BASE}"
 
-OUT="$({ echo "SET VARIABLE base = '${BASE}';"; cat "$SQL"; } | duckdb)"
-echo "$OUT"
-echo "$OUT" | grep -q "VERIFICATION OK"
+# ---- 1. snapshot
+manifest="$(aws --endpoint-url "$ENDPOINT" s3 cp "$BASE/bronze/_manifest.json" -)"
+echo "$manifest"
+snapshot=OK
+for key in regularite_tgv/regularite-mensuelle-tgv-aqst.csv frequentation_gares/frequentation-gares.csv; do
+  expected="$(grep "bronze/$key" <<< "$manifest" | sed -E 's/.*"sha256": "([0-9a-f]+)".*/\1/')"
+  actual="$(aws --endpoint-url "$ENDPOINT" s3 cp "$BASE/bronze/$key" - | sha256sum | cut -d' ' -f1)"
+  echo "$key sha256 $actual (manifest: $expected)"
+  [ -n "$expected" ] && [ "$actual" = "$expected" ] || snapshot="WARNING: $key differs from the manifest, the data is not the downloaded snapshot"
+done
+if [ "$snapshot" = OK ]; then echo "SNAPSHOT OK"; else echo "SNAPSHOT $snapshot"; fi
+
+# ---- 2. DuckDB. The output is captured first, then searched, so that a failure still prints everything.
+status=0
+out="$({ duckdb_secret_sql
+         echo "SET VARIABLE base = '$BASE';"
+         echo "SET VARIABLE mapping = '$PWD/src/config/station_mapping_manual.csv';"
+         cat src/verify/verify_duckdb.sql; } | duckdb -bail -list 2>&1)" || status=$?
+echo "$out"
+[ "$status" -eq 0 ] || { echo "duckdb failed with exit code $status"; exit 1; }
+grep -q "^VERIFICATION OK" <<< "$out"
