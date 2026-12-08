@@ -20,8 +20,8 @@ timeit() {
 median() { sort -n | awk '{v[NR]=$1} END {print v[int((NR+1)/2)]}'; }
 
 spark_job() {
-  spark-submit --driver-memory 1g --master local[2] --conf spark.sql.session.timeZone=UTC src/spark/silver.py \
-    && spark-submit --driver-memory 1g --master local[2] --conf spark.sql.session.timeZone=UTC src/spark/gold.py
+  spark-submit --driver-memory 512m --master local[2] --conf spark.sql.session.timeZone=UTC src/spark/silver.py \
+    && spark-submit --driver-memory 512m --master local[2] --conf spark.sql.session.timeZone=UTC src/spark/gold.py
 }
 duckdb_job() { sed "s#__BASE__#${BASE}#" src/bench/duckdb_pipeline.sql | duckdb; }
 

@@ -14,8 +14,9 @@ LOG_DIR=evidence/logs
 mkdir -p "$LOG_DIR"
 
 spark_submit() {
-  # driver memory 1g: with 2g the pod (2000Mi limit) gets OOMKilled
-  spark-submit --driver-memory 1g --master local[2] \
+  # The vscode pod is limited to 2000Mi and code-server itself uses about 1 GB, so a 1g driver heap gets the
+  # process killed (measured on 2026-12-08). 512m is enough for 3 MB of data; override with DRIVER_MEMORY=...
+  spark-submit --driver-memory "${DRIVER_MEMORY:-512m}" --master local[2] \
     --conf spark.sql.session.timeZone=UTC --conf spark.ui.showConsoleProgress=false "$@"
 }
 

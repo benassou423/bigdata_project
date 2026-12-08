@@ -8,7 +8,7 @@
 Definitions: a late train is one counted in nb_train_retard_arrivee (late arrival) in the SNCF file;
 pct_late = 100 * late arrivals / operated trains, operated = scheduled - cancelled.
 
-Run: spark-submit --driver-memory 1g --master local[2] src/spark/gold.py
+Run: spark-submit --driver-memory 512m --master local[2] src/spark/gold.py
 """
 
 from common import get_spark, path

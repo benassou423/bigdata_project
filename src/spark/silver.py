@@ -8,7 +8,7 @@ and writes:
   silver/departure_station_traffic_2025 link between TGV departure stations and the attendance file
   silver/_dq_summary/                   one CSV with the count of every rule (used in the report)
 
-Run: spark-submit --driver-memory 1g --master local[2] src/spark/silver.py
+Run: spark-submit --driver-memory 512m --master local[2] src/spark/silver.py
 """
 
 import os
