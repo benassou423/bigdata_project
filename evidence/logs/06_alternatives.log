@@ -1,0 +1,56 @@
+=== measurements for the alternatives table | 2026-12-08 14:41:51 UTC | namespace: user-b-assouline-ece
+--- 1. memory of the vscode pod (cgroup limit and current use, bytes) and its biggest processes
+2097152000
+1006346240
+  RSS COMMAND
+534364 MainThread
+237988 MainThread
+90732 MainThread
+87040 MainThread
+78516 MainThread
+--- 2. Spark inside the vscode pod (run of 2026-12-08 ~14:02 UTC, driver 512m): end of its output
+|unmatched   |NULL                |
++------------------------------+--------------------------------------------------+------------+--------------------+
+
+
+=== Data quality summary
+./src/run_pipeline.sh: line 16: 67020 Killed                  spark-submit --driver-memory "${DRIVER_MEMORY:-512m}" --master local[2] --conf spark.sql.session.timeZone=UTC --conf spark.ui.showConsoleProgress=false "$@"
+
+--- 3. limits of the services that were stopped for the quota (Hop Web, Trino, Polaris, PostgreSQL)
+NAME                   REPLICAS   CPU_LIMIT   MEM_LIMIT
+hop-web                0          2           2000Mi
+polaris                0          500m        512Mi
+trino-coordinator      0          1           1300Mi
+polaris-postgresql     0          250m        256Mi
+vscode-pyspark-51322   1          2           2000Mi
+--- 4. first Spark run before the small-files fix (commit 45a2618, 14:15-14:18 UTC)
+=== step 02 silver | 2026-12-08 14:15:35 UTC | bucket: user-b-assouline-ece | commit: 45a2618
+SPARK_SUBMIT_SECONDS=85.69
+=== step 02 silver finished | 2026-12-08 14:17:13 UTC
+=== step 03 gold | 2026-12-08 14:17:13 UTC | bucket: user-b-assouline-ece | commit: 45a2618
+SPARK_SUBMIT_SECONDS=67.83
+=== step 03 gold finished | 2026-12-08 14:18:30 UTC
+=== step 04 verify | 2026-12-08 14:18:30 UTC | bucket: user-b-assouline-ece | commit: 45a2618
+=== step 04 verify finished | 2026-12-08 14:18:39 UTC
+--- 5. silver written by commit 45a2618 (plain partitionBy year), rerun now
+=== step 02 silver | 2026-12-08 14:42:09 UTC | bucket: user-b-assouline-ece | commit: 45a2618
+SPARK_SUBMIT_SECONDS=83.29
+=== step 02 silver finished | 2026-12-08 14:43:41 UTC
+Total Objects: 74
+   Total Size: 2410031
+parquet files: 72
+--- 6. silver restored by the current commit, then gold and verify
+=== step 02 silver | 2026-12-08 14:43:45 UTC | bucket: user-b-assouline-ece | commit: 4b62b75
+SPARK_SUBMIT_SECONDS=76.82
+=== step 02 silver finished | 2026-12-08 14:45:14 UTC
+=== step 03 gold | 2026-12-08 14:45:14 UTC | bucket: user-b-assouline-ece | commit: 4b62b75
+SPARK_SUBMIT_SECONDS=56.31
+=== step 03 gold finished | 2026-12-08 14:46:21 UTC
+=== step 04 verify | 2026-12-08 14:46:21 UTC | bucket: user-b-assouline-ece | commit: 4b62b75
+SNAPSHOT OK
+VERIFICATION OK
+=== step 04 verify finished | 2026-12-08 14:46:30 UTC
+Total Objects: 11
+   Total Size: 1245180
+parquet files: 9
+=== end 2026-12-08 14:46:35 UTC
