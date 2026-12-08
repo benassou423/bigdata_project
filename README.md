@@ -6,10 +6,10 @@
 for one Job at a time (limits 2 CPU / 2000Mi, requests 500m / 512Mi), internet from the pods (SNCF API, GitHub), the
 temporary S3 credentials of Onyxia exported in the shell. Bucket: `S3_BUCKET`, else `LAB_BUCKET_NAME`, else the namespace.
 
-**Dataset.** SNCF open data, Open Database License, downloaded on 2026-12-08 at 17:03:04 UTC by the ingest Job of the final run (same sha256 as at 14:12:39)
-(`evidence/logs/01_ingest.log`), 3,123,462 bytes in total, copy in `data/snapshot/`:
+**Dataset.** SNCF open data, Open Database License, downloaded on 2026-12-08 at 17:03:04 UTC by the ingest Job
+(`evidence/logs/01_ingest.log`, same sha256 as the first download at 14:12:39), 3,123,462 bytes, copy in `data/snapshot/`:
 - *Régularité mensuelle TGV par liaisons* (SNCF Voyageurs / AQST),
-  <https://ressources.data.sncf.com/explore/dataset/regularite-mensuelle-tgv-aqst/>, 2,909,048 bytes, 12,907 route-months;
+  <https://ressources.data.sncf.com/explore/dataset/regularite-mensuelle-tgv-aqst/>, 2,909,048 bytes, 12,907 rows (month × service × route);
 - *Fréquentation en gares* (SNCF Gares & Connexions),
   <https://ressources.data.sncf.com/explore/dataset/frequentation-gares/>, 214,414 bytes, 2,998 stations.
 
@@ -20,7 +20,7 @@ more often late?
 **S3 paths** (bucket `user-b-assouline-ece`, prefix `project/`). Raw: `bronze/regularite_tgv/`,
 `bronze/frequentation_gares/`, `bronze/_manifest.json`. Processed: `quarantine/regularite_tgv/`,
 `silver/{regularite_tgv,stations,departure_station_traffic_2025,_dq_summary}/`,
-`gold/{yearly_punctuality,routes_2025,departure_stations_2025,traffic_delay_correlation_2025}/`.
+`gold/{yearly_punctuality,routes_2025,departure_stations_2025,traffic_delay_correlation_2025}/`, `bench_duckdb/` (bench).
 
 **Reproduction** (terminal of the service; code map in `src/README.md`):
 
@@ -28,14 +28,15 @@ more often late?
 git clone https://github.com/benassou423/bigdata_project.git && cd bigdata_project
 # paste the "S3 Profile Detail" script of Onyxia, then export its credentials:
 eval "$(aws configure export-credentials --profile default --format env)"
-./src/run_pipeline.sh                 # ingest -> silver -> gold -> verify
-./src/run_pipeline.sh facts bench     # optional: report figures, benchmarks
+./src/run_pipeline.sh snapshot silver gold verify   # exact data of the report (data/snapshot/)
+./src/run_pipeline.sh                                # or: live download (ingest -> silver -> gold -> verify)
+./src/run_pipeline.sh facts bench                    # optional: report figures, benchmarks
 ```
 
 - Steps: `ingest` = Kubernetes Job (download, size and sha256 checks, upload to bronze, manifest); `silver`, `gold` =
   Kubernetes Jobs running `src/spark/*.py` at the current commit (push it first); `verify` = DuckDB recomputes the gold
   figures from the raw CSV and must print `SNAPSHOT OK` and `VERIFICATION OK`. One log per step in `evidence/logs/`.
-- Same data as the report: run `./src/run_pipeline.sh snapshot` instead of `ingest` (uploads `data/snapshot/`), or pin
-  the live download with `EXPECTED_SHA256_REGULARITE` / `EXPECTED_SHA256_FREQUENTATION` (values in `k8s/job-ingest-bronze.yaml`).
+- `snapshot` uploads `data/snapshot/` to bronze with the same manifest; with `ingest`, the SNCF export may have new months:
+  pin it with `EXPECTED_SHA256_REGULARITE` / `EXPECTED_SHA256_FREQUENTATION` (values in `k8s/job-ingest-bronze.yaml`).
 - Restart: every step overwrites its outputs, rerun the failed step alone (`./src/run_pipeline.sh gold verify`).
   `InvalidAccessKeyId` / `ExpiredToken`: paste the S3 profile again and re-export. Job `Pending`: `kubectl get events`.
