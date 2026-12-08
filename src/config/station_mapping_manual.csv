@@ -1,0 +1,17 @@
+aqst_station;frequentation_station;note
+BELLEGARDE (AIN);Bellegarde-sur-Valserine;same town, official name in the attendance file
+DIJON VILLE;Dijon;
+LA ROCHELLE VILLE;La Rochelle;
+LE CREUSOT MONTCEAU MONTCHANIN;Le Creusot - Montceau-les-Mines - Montchanin TGV;TGV station
+LILLE;Lille Flandres;two Lille stations: the counts of Flandres and Europe are summed
+LILLE;Lille Europe;two Lille stations: the counts of Flandres and Europe are summed
+MACON LOCHE;Mâcon Loché TGV;TGV station
+MARNE LA VALLEE;Marne-la-Vallée Chessy;
+MONTPELLIER;Montpellier Saint-Roch;TGV serve both stations: the counts of Saint-Roch and Sud de France are summed
+MONTPELLIER;Montpellier Sud de France;TGV serve both stations: the counts of Saint-Roch and Sud de France are summed
+MULHOUSE VILLE;Mulhouse;
+NICE VILLE;Nice;
+PARIS LYON;Paris Gare de Lyon;
+PARIS NORD;Paris Gare du Nord;
+PARIS VAUGIRARD;Paris Montparnasse;Vaugirard is the Montparnasse TGV platform area
+VALENCE ALIXAN TGV;Valence TGV Rhône-Alpes Sud;
