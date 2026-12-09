@@ -1,0 +1,53 @@
+-- Recompute the 2025 national route ranking from Silver.
+CREATE TEMP TABLE route_totals AS
+SELECT route,
+       sum(trains_operated) AS trains_operated,
+       sum(trains_late_arrival) AS late_arrivals
+FROM read_parquet(
+    getvariable('base') || '/silver/regularite_tgv/*/*.parquet',
+    hive_partitioning = true
+)
+WHERE year = 2025 AND service = 'National'
+GROUP BY route;
+
+CREATE TEMP TABLE ranking_at_500 AS
+WITH eligible AS (
+    SELECT *, 100.0 * late_arrivals / trains_operated AS pct_late
+    FROM route_totals
+    WHERE trains_operated >= 500
+)
+SELECT route, trains_operated, late_arrivals,
+       rank() OVER (ORDER BY pct_late DESC) AS route_rank,
+       CAST(round(pct_late, 2) AS DECIMAL(5, 2)) AS pct_late
+FROM eligible;
+
+CREATE TEMP TABLE ranking_differences AS
+SELECT coalesce(d.route, s.route) AS route,
+       d.route_rank AS duckdb_rank, s.rank AS spark_rank,
+       d.trains_operated AS duckdb_trains, s.trains_operated AS spark_trains,
+       d.late_arrivals AS duckdb_late, s.late_arrivals AS spark_late,
+       d.pct_late AS duckdb_pct, s.pct_late AS spark_pct
+FROM ranking_at_500 AS d
+FULL OUTER JOIN read_parquet(
+    getvariable('base') || '/gold/routes_2025/*.parquet'
+) AS s USING (route)
+WHERE d.route IS NULL OR s.route IS NULL
+   OR d.route_rank IS DISTINCT FROM s.rank
+   OR d.trains_operated IS DISTINCT FROM s.trains_operated
+   OR d.late_arrivals IS DISTINCT FROM s.late_arrivals
+   OR d.pct_late IS DISTINCT FROM CAST(s.pct_late AS DECIMAL(5, 2));
+
+SELECT
+    (SELECT count(*) FROM ranking_at_500) AS routes_compared,
+    (SELECT count(*) FROM ranking_differences) AS differences;
+
+SELECT * FROM ranking_differences ORDER BY route;
+
+SELECT * FROM ranking_at_500 ORDER BY route_rank, route LIMIT 5;
+
+SELECT CASE
+    WHEN (SELECT count(*) FROM ranking_at_500) = 104
+     AND NOT EXISTS (SELECT 1 FROM ranking_differences)
+    THEN 'RANKING CHECK OK'
+    ELSE error('Expected 104 routes and zero differences from Spark Gold')
+END AS validation;
