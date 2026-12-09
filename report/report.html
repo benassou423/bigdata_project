@@ -22,6 +22,7 @@
   figure { margin: 0 0 1.5mm 0; } figure img { border: 1px solid #999; display: block; } figcaption { font-size: 7.6pt; color: #333; margin-top: 0.4mm; }
   table.ev, table.ev td { border: none; padding: 0 1mm 1mm 0; width: 50%; vertical-align: top; }
   svg text { font-family: "Helvetica Neue", Arial, sans-serif; }
+  @media print { body { zoom: 0.96; } }
 </style>
 </head>
 <body>
@@ -146,6 +147,7 @@ STRASBOURG→NANTES 7.88 %; mean delay = mean arrival delay of the late trains):
 <tr><td>5</td><td>LYON PART DIEU → MONTPELLIER</td><td class="n">3,242</td><td class="n">23.63</td><td class="n">36.3 min</td><td>10</td><td>MARSEILLE ST CHARLES → LILLE</td><td class="n">2,546</td><td class="n">22.11</td><td class="n">46.2 min</td></tr>
 </table>
 <p>Eight of the ten worst routes start or end at Lyon Part-Dieu or Paris Gare de Lyon (the south-east axis).</p>
+<p><strong>Threshold sensitivity.</strong> The top five are unchanged at 1,000 trains, with 99.36% of national traffic covered versus 99.69% at 500. At 3,000 trains, 57 routes cover 74.72% of traffic. Lyon Part-Dieu to Marne-la-Vallée leads (26.84% late) because Mâcon Loché to Paris Gare de Lyon operated only 2,534 trains and falls below the threshold (evidence 09).</p>
 <p><b>Traffic vs delay</b> (gold <code>traffic_delay_correlation_2025</code>, 49 departure stations with ≥ 500 trains): Pearson
 r = −0.178 (t = −1.24), Spearman ρ = −0.039 (t = −0.27), <b>neither is significant</b> at 5 % (|t| &lt; 2.01): no evidence of an association. For example, Paris Nord (263 M passengers) 12.70 %, Paris Lyon (123 M) 12.77 %, Paris Montparnasse (70 M)
 11.21 %, while Lyon Part-Dieu (47 M) reaches 20.54 %. With 49 points the test cannot exclude a weak effect; the worst routes
@@ -192,5 +194,6 @@ benchmark log (bench rerun after the pipeline at commit 20ae687, 18:19–18:28 U
 <figure style=""><img src="../evidence/04_spark_gold_job_and_results.jpg" style="width:129.7mm"><figcaption><b>04</b> · Spark Job <code>spark-gold</code>: yearly table, worst routes, correlation — user-b-assouline-ece, 2026-12-08 17:37:19 UTC</figcaption></figure>
 <table class="ev"><tr><td><figure style=""><img src="../evidence/05_processed_data_in_s3.jpg" style="width:98.6mm"><figcaption><b>05</b> · Processed data in S3: quarantine, silver, gold — user-b-assouline-ece, 2026-12-08 17:37:29 UTC</figcaption></figure></td><td><figure style=""><img src="../evidence/06_verify_duckdb_snapshot_and_checks.jpg" style="width:81.4mm"><figcaption><b>06</b> · DuckDB verification, run live: SNAPSHOT OK, 7 checks, VERIFICATION OK — user-b-assouline-ece, 2026-12-08 17:37:39 UTC</figcaption></figure></td></tr></table>
 <table class="ev"><tr><td><figure style=""><img src="../evidence/07_kubernetes_jobs_and_quota.jpg" style="width:94.5mm"><figcaption><b>07</b> · Kubernetes Jobs and pods of the run, namespace quota — user-b-assouline-ece, 2026-12-08 17:38:02 UTC</figcaption></figure></td><td><figure style=""><img src="../evidence/08_benchmarks.jpg" style="width:85.5mm"><figcaption><b>08</b> · Benchmarks (log 05): formats, engines, schema inference — user-b-assouline-ece, 2026-12-08 18:28:28 UTC, commit 20ae687</figcaption></figure></td></tr></table>
+<p class="small"><strong>09</strong> · Route threshold sensitivity: DuckDB matched 104 Spark routes with zero differences. Onyxia namespace <code>user-m-garlot-ece</code>, 2026-12-09 14:13:38 UTC, commit <code>fb2594c</code>. <a href="https://github.com/benassou423/bigdata_project/blob/main/evidence/09_route_threshold_sensitivity.jpg">View the terminal screenshot</a>.</p>
 </body>
 </html>

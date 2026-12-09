@@ -42,3 +42,27 @@ data/
 | `facts`    figures of the report      | `evidence/logs/07_facts.log`    | no |
 
 `evidence/logs/06_alternatives.log` holds measurements taken by hand for the alternatives table of the report.
+
+## Sensitivity of the 2025 national route ranking
+
+From the repository root in an Onyxia terminal with S3 access, run the
+following after producing the Silver and Gold tables.
+
+```bash
+source src/env.sh
+(
+  set -e -o pipefail
+  (
+    duckdb_secret_sql
+    printf "SET VARIABLE base = '%s';\n" "$BASE"
+    cat src/verify/route_threshold_sensitivity.sql
+  ) | duckdb -init /dev/null -bail -header -list
+)
+```
+
+At the 500-train threshold, expect 104 routes, zero differences from Spark
+Gold and `RANKING CHECK OK`. The output then gives the coverage and the five
+least punctual eligible routes at each threshold (500, 1,000 and 3,000).
+Coverage is the share of operated national TGV trains in Silver for 2025
+that belong to the eligible routes.
+See [evidence 09](../evidence/09_route_threshold_sensitivity.jpg).
