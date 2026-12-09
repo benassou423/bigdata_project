@@ -51,3 +51,35 @@ SELECT CASE
     THEN 'RANKING CHECK OK'
     ELSE error('Expected 104 routes and zero differences from Spark Gold')
 END AS validation;
+
+-- Compare route rankings and traffic coverage at three minimum train counts.
+CREATE TEMP VIEW threshold_routes AS
+WITH thresholds(minimum_trains) AS (VALUES (500), (1000), (3000))
+SELECT t.minimum_trains, r.route, r.trains_operated, r.late_arrivals,
+       100.0 * r.late_arrivals / r.trains_operated AS pct_late
+FROM thresholds AS t
+JOIN route_totals AS r ON r.trains_operated >= t.minimum_trains;
+
+WITH national_traffic AS (
+    SELECT sum(trains_operated) AS total_trains FROM route_totals
+)
+SELECT minimum_trains, count(*) AS eligible_routes,
+       sum(trains_operated) AS covered_trains, total_trains,
+       round(100.0 * sum(trains_operated) / total_trains, 2) AS coverage_pct
+FROM threshold_routes
+CROSS JOIN national_traffic
+GROUP BY minimum_trains, total_trains
+ORDER BY minimum_trains;
+
+WITH ranked AS (
+    SELECT *,
+        row_number() OVER (
+            PARTITION BY minimum_trains ORDER BY pct_late DESC, route
+        ) AS position
+    FROM threshold_routes
+)
+SELECT minimum_trains, position, route, trains_operated, late_arrivals,
+       round(pct_late, 2) AS pct_late
+FROM ranked
+WHERE position <= 5
+ORDER BY minimum_trains, position;
