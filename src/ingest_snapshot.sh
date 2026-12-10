@@ -23,9 +23,12 @@ reg_size=$(wc -c < "$dir/$reg" | tr -d ' ')
 freq_size=$(wc -c < "$dir/$freq" | tr -d ' ')
 manifest=$(mktemp)
 # downloaded_at_utc: first download of these files by the ingest Job (git show 1ddfec8:evidence/logs/01_ingest.log)
+# source, uploaded_at_utc: where these bytes come from now and when this script put them in bronze
 cat > "$manifest" <<JSON
 {
+  "source": "git data/snapshot at $(git rev-parse --short HEAD)",
   "downloaded_at_utc": "2026-12-08T14:12:39Z",
+  "uploaded_at_utc": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
   "files": [
     {"key": "$S3_PREFIX/bronze/regularite_tgv/$reg", "url": "$(config_value URL_REGULARITE)", "bytes": $reg_size, "sha256": "$sha_reg"},
     {"key": "$S3_PREFIX/bronze/frequentation_gares/$freq", "url": "$(config_value URL_FREQUENTATION)", "bytes": $freq_size, "sha256": "$sha_freq"}

@@ -14,6 +14,9 @@ BASE="${PROJECT_BASE_S3:-$BASE}"
 # ---- 1. snapshot
 manifest="$(aws --endpoint-url "$ENDPOINT" s3 cp "$BASE/bronze/_manifest.json" -)"
 echo "$manifest"
+field() { sed -n "s/.*\"$1\": \"\([^\"]*\)\".*/\1/p" <<< "$manifest" | head -1; }
+# the ingest Job writes no "source" nor "uploaded_at_utc": printed as n/a
+echo "manifest: source: $(field source | grep . || echo n/a) | downloaded_at_utc: $(field downloaded_at_utc | grep . || echo n/a) | uploaded_at_utc: $(field uploaded_at_utc | grep . || echo n/a)"
 snapshot=OK
 for key in regularite_tgv/regularite-mensuelle-tgv-aqst.csv frequentation_gares/frequentation-gares.csv; do
   expected="$( (grep "bronze/$key" <<< "$manifest" || true) | sed -E 's/.*"sha256": "([0-9a-f]+)".*/\1/')"
