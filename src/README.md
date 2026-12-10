@@ -202,3 +202,16 @@ their trains, so a station with fewer than 500 trains at 1x passes the 500-train
 - Download time: the bronze manifest used by the final run says `downloaded_at_utc 2026-12-08T14:12:39Z` (first download,
   hard-coded in `ingest_snapshot.sh`, which also writes `source` (short commit) and `uploaded_at_utc`; `run_verify.sh` prints the three on one line); the ingest Job of log 01 downloaded the same bytes again at
   17:32:12 UTC (same sha256). `data/snapshot/` contains the two CSV files only, no manifest file.
+
+## Reproduction in a second namespace
+
+On 2026-12-10, 17:28-17:31 UTC, the second team member reran the pipeline from this README in his own
+namespace and bucket (`user-m-garlot-ece`, commit `46566b1`), logs kept apart from `evidence/logs/`:
+
+```bash
+LOG_DIR=evidence/reproduction ./src/run_pipeline.sh snapshot silver gold verify sensitivity
+```
+
+Result: `SNAPSHOT OK`, the same 73 quarantined rows, 7 CHECK lines and `VERIFICATION OK`, `104|0`,
+`RANKING CHECK OK` and `top5_unchanged_at_1000 = true` (silver 73.69 s, gold 62.64 s of spark-submit).
+Logs: `evidence/reproduction/`.
