@@ -4,8 +4,9 @@
 # Usage: ./src/show_evidence.sh NN     (run it in the terminal of the Onyxia service, S3 credentials exported)
 #   01 ingest Job            02 raw data in S3          03 Spark Job silver     04 Spark Job gold
 #   05 processed data in S3  06 DuckDB verification (run live)     07 Kubernetes + quota   08 benchmarks
-#   09 route threshold sensitivity (run live, about 10 s)     10 Iceberg tables + DuckDB read     11 x100 scale test
-# 01, 03 and 04 read the Job logs of the cluster (Jobs are deleted 1 h after the end), else evidence/logs/.
+#   09 route threshold sensitivity (run live, about 10 s)     10 Iceberg tables + DuckDB read     11 x10 / x100 scale test
+# 01, 03, 04, 08 (bench-schema Job), 10 (iceberg Job) and 11 (the four spark-scale-* Jobs) read `kubectl get job` and the Job logs of the
+# cluster (Jobs are deleted 1 h after the end), else evidence/logs/. The lines produced outside a Job (DuckDB, benchmark loop) come from the log.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -49,8 +50,13 @@ screen_04() {
   echo "year  operated  late     %late    %cancel  external infra    traffic  rolling  station  passenger   (National)"
   awk -F'|' 'function t(x) {gsub(/ +/, "", x); return x}
     /^\|20[0-9][0-9]\|National / {printf "%-6s%-10s%-9s%-9s%-9s%-9s%-9s%-9s%-9s%-9s%s\n", t($2), t($6), t($7), t($8), t($10), t($14), t($15), t($16), t($17), t($18), t($19)}' <<< "$logs"
-  # worst 10 routes (rank, route, operated, late, % late, mean delay), only the useful columns
-  awk -F'|' '/^=== gold\/routes_2025/ {f = 1} f && /^\|(rank|[0-9]+ +)\|/ {printf "%s|%s|%s|%s|%s|%s\n", $2, $3, $6, $7, $8, $9; if (++n == 11) exit}' <<< "$logs" | short
+  # worst 10 routes, official ranking (rank, route, operated, late, % late) and the same routes with one 15-minute threshold for all
+  # (trains > 15 min late, %, rank_over_15), then the comparison line printed by gold.py
+  echo "rank  route                                           operated   late   %late | late>15 %late>15 rank_over_15"
+  awk -F'|' 'function t(x) {gsub(/^ +| +$/, "", x); return x}
+    /^=== gold\/routes_2025/ {f = 1} f && /^\|[0-9]+ +\|/ {
+      printf "%-5s %-46.46s %8s %6s %7s | %7s %7s %12s\n", t($2), t($3), t($6), t($7), t($8), t($10), t($11), t($12); if (++n == 10) exit}' <<< "$logs" | short
+  pick '^uniform 15-min' <<< "$logs" | short
   awk '/^=== gold\/traffic_delay_correlation/ {f = 1} f && /^\|/' <<< "$logs" | short
   pick 'SPARK_SUBMIT' <<< "$logs"
 }
@@ -66,7 +72,7 @@ screen_05() {
 
 screen_06() {
   # runs the verification now (about 10 s) and keeps its key lines, sha256 shortened to 8 characters
-  src/verify/run_verify.sh 2>&1 | pick 'sha256 |^SNAPSHOT|^CHECK|^VERIFICATION|FAILED' \
+  src/verify/run_verify.sh 2>&1 | pick 'sha256 |^SNAPSHOT|^CHECK|^UNIFORM15|^VERIFICATION|FAILED' \
     | sed -E 's/([0-9a-f]{8})[0-9a-f]{56}/\1.../g' | short
 }
 
@@ -81,7 +87,17 @@ screen_07() {
 }
 
 screen_08() {
-  pick '^=== step|^bronze CSV|^silver Parquet|^Parquet is|^run [0-9]|^median|^inferSchema|^explicit schema|^speed-up' "$LOGS/05_bench.log" | short
+  local logs
+  # lines of the benchmark loops (formats, 3 runs Spark against DuckDB, medians): printed by scripts, only in the log
+  pick '^=== step|^bronze CSV|^silver Parquet|^Parquet is|^run [0-9]|^median' "$LOGS/05_bench.log" | short
+  # the schema benchmark is a Job: live while it exists
+  if logs="$(kubectl logs job/spark-bench-schema 2>/dev/null)"; then
+    kubectl get job spark-bench-schema | short
+  else
+    echo "(Job spark-bench-schema deleted 1 h after its end: lines below from $LOGS/05_bench.log)"
+    logs="$(sed -n '/^image id/,$p' "$LOGS/05_bench.log")"
+  fi
+  pick '^inferSchema|^explicit schema|^speed-up|^SPARK_SUBMIT' <<< "$logs" | short
 }
 
 screen_09() {
@@ -90,11 +106,31 @@ screen_09() {
 }
 
 screen_10() {
-  pick '^=== step|^=== lake|^rows:|^parquet dir|^iceberg (data|metadata)|^time travel|^ICEBERG|^---|^source|^(iceberg|parquet)\||OK|SKIPPED|SPARK_SUBMIT' "$LOGS/09_iceberg.log" | short
+  local logs
+  if logs="$(kubectl logs job/spark-iceberg 2>/dev/null)"; then
+    kubectl get job spark-iceberg | short
+    # the DuckDB read comes after the Job (run_iceberg_check.sh): only in the log
+    logs+=$'\n'"$(sed -n '/^--- DuckDB/,$p' "$LOGS/09_iceberg.log")"
+  else
+    echo "(Job spark-iceberg deleted 1 h after its end: lines below from $LOGS/09_iceberg.log)"
+    logs="$(sed -n '/^image id/,$p' "$LOGS/09_iceberg.log")"
+  fi
+  pick '^commit|^=== lake|^rows:|^parquet dir|^iceberg (data|metadata)|^time travel|^ICEBERG|^---|^source|^(iceberg|parquet)\||OK|SKIPPED|SPARK_SUBMIT' <<< "$logs" | short
 }
 
 screen_11() {
-  pick '^=== |^input rows|rows read|^SCALE|^1x equals|^SPARK_SUBMIT|^job total|^spark-scale|^OOMKilled|^kubectl top|^DUCKDB|^duckdb on|Total Size|^deleted' "$LOGS/10_scale.log" | short
+  local j logs live=0 keys='^SPARK_SUBMIT|^\|silver_rows_written |^uniform 15-min'
+  # the four Jobs of the scale step, live while they exist (1 h): status, then the key lines of each log
+  kubectl get job 2>/dev/null | pick '^NAME|^spark-scale' | short || true
+  for j in spark-scale-silver-x10 spark-scale-gold-x10 spark-scale-silver-x100 spark-scale-gold-x100; do
+    if logs="$(kubectl logs "job/$j" 2>/dev/null)"; then
+      live=1
+      pick "$keys" <<< "$logs" | sed -E "s/^uniform 15-min threshold: [0-9]+\/[0-9]+ of the official top 10 stay in the top 10; /uniform 15-min threshold: /; s/^/${j#spark-scale-}: /" | fit
+    fi
+  done
+  # DuckDB, timings, memory, summary and clean-up are printed by run_scale.sh: only in the log (it also holds the Job lines, used if the Jobs are gone)
+  [ "$live" = 1 ] || { echo "(Jobs deleted 1 h after their end: Job lines from $LOGS/10_scale.log)"; pick "$keys" "$LOGS/10_scale.log" | sed -E "s/^uniform 15-min threshold: [0-9]+\/[0-9]+ of the official top 10 stay in the top 10; /uniform 15-min threshold: /" | fit; }
+  pick '^job spark-|^FAILED|^SCALE CHECKS|^SCALE CHECK .*FAILED|^SCALE CORRELATION|^DUCKDB SCALE|^duckdb on|^\| (scale|x10|x100) |^SCALE TEST|^left in|^ +Total Size|^ConfigMap' "$LOGS/10_scale.log" | fit
 }
 
 nn="${1:?usage: src/show_evidence.sh NN (01..11)}"

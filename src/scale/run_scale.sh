@@ -1,72 +1,164 @@
 #!/usr/bin/env bash
-# Scale test x100 (step "scale" of run_pipeline.sh), measures the report section "if the data were 100x larger":
-#   1. builds a 100x copy of the bronze regularite CSV (header once + 100 copies of the body, about 291 MB) and streams it
-#      to s3://<bucket>/<prefix>/scale_x100/bronze/regularite_tgv/ (nothing bigger than the 3 MB body is written locally)
-#   2. runs spark/scale_x100.py as a Spark Job (same image, same limits as silver and gold): input rows, time,
-#      SPARK_SUBMIT_SECONDS, exact 100x check; the yearly totals go to scale_x100/gold_yearly/ (kept, a few KB)
-#   3. prints the status of the Job pod (OOMKilled or not) and kubectl top pod samples taken during the Job, if available
-#   4. the same aggregation with DuckDB in this pod on the 100x file of S3, timed, compared with the Spark result
-#   5. prints the size of what was created, then deletes scale_x100/bronze (also if a step failed) to free the bucket
+# Scale test x10 and x100 (step "scale" of run_pipeline.sh), measures the report section "if the data were 10x / 100x larger".
+# It runs the REAL silver and gold Spark Jobs (same image, same limits, same code as the project run) on a scaled copy of bronze:
+#   1. scale_csv.py builds the scaled bronze file: copy k (k = 0..N-1) of the rows gets ' #k' on the ARRIVAL station for k >= 1, so
+#      that the keys stay distinct and silver's deduplication on (month, service, departure, arrival) keeps every row. The file is
+#      streamed to s3://<bucket>/scale_xN/bronze/regularite_tgv/ (the same key as project/bronze, nothing bigger than 3 MB written
+#      locally); the attendance file is copied unchanged. silver does not read _manifest.json, so no manifest is written.
+#   2. spark_step runs silver then gold with S3_PREFIX=scale_xN (apply_config puts it in the ConfigMap, common.py reads it): the Jobs
+#      are named spark-scale-silver-xN and spark-scale-gold-xN, so that spark-silver and spark-gold (evidence screens 03 and 04) are
+#      not replaced. Each Job is timed (SPARK_SUBMIT_SECONDS and the total seen from here), kubectl top pod is sampled every 5 s for
+#      the peak memory (metrics-server needed, else "n/a") and the pod is checked for OOMKilled.
+#   3. DuckDB (this pod) checks the gold tables of scale_xN against those of project/ (scale_checks.sql: every total exactly N times
+#      the 1x total, N x 104 routes, N x the silver rows...) and recomputes the yearly table from the raw xN file, timed
+#      (scale_duckdb.sql).
+#   4. a summary table, then scale_xN/bronze, silver and quarantine are deleted (gold is small and kept) and what is left is listed.
+# If a Job fails (silver at x100 may run out of memory, which is a result), the step prints what was measured and the reason, cleans
+# up, and exits 1. The ConfigMap is set back to S3_PREFIX=project at the end (also after a failure or an interruption).
+# Needs the project silver and gold tables of the current commit (routes_2025 with late_over_15): ./src/run_pipeline.sh silver gold
+# SCALE_JOB_TIMEOUT (seconds, default 3600) is the wait for each Job: spark_step allows 900 s for the project Jobs.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 source src/jobs.sh
-SCALE="$BASE/scale_x100"
-SOURCE="$BASE/bronze/regularite_tgv/regularite-mensuelle-tgv-aqst.csv"
-BIG="$SCALE/bronze/regularite_tgv/regularite-mensuelle-tgv-aqst.csv"
-COPIES=100
+PROJECT="$BASE"                 # s3://<bucket>/project (read only here)
+PROJECT_PREFIX="$S3_PREFIX"     # put back in the ConfigMap at the end
+FACTORS=(10 100)
+REG=regularite-mensuelle-tgv-aqst.csv
+FREQ=frequentation-gares.csv
+SCALE_JOB_TIMEOUT="${SCALE_JOB_TIMEOUT:-3600}"
 WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"; aws --endpoint-url "https://$AWS_S3_ENDPOINT" s3 rm "$SCALE/bronze/" --recursive --only-show-errors || true' EXIT
+RESULTS="$WORK/results.tsv"     # one line per scale: scale, rows, raw MB, silver, gold, peak MiB, OOMKilled, checks, duckdb s
+: > "$RESULTS"
 s3() { aws --endpoint-url "https://$AWS_S3_ENDPOINT" s3 "$@"; }
+now() { date +%s.%N; }
+secs() { awk -v s="$1" -v e="$2" 'BEGIN {printf "%.1f", e - s}'; }
+command -v python3 >/dev/null || { echo "python3 is needed to build the scaled file"; exit 1; }
+
+cleanup_done=0 restore_done=0
+cleanup() {  # bronze, silver and quarantine of the scaled runs; gold stays
+  local n d
+  for n in "${FACTORS[@]}"; do for d in bronze silver quarantine; do s3 rm "s3://$BUCKET/scale_x$n/$d/" --recursive --only-show-errors || true; done; done
+}
+finish() {
+  kill $(jobs -p) 2>/dev/null || true   # a sampler left behind by an interruption
+  [ "$cleanup_done" = 1 ] || { cleanup; cleanup_done=1; }
+  [ "$restore_done" = 1 ] || { S3_PREFIX="$PROJECT_PREFIX" apply_config >/dev/null 2>&1 || echo "WARNING: ConfigMap not restored, run apply_config"; restore_done=1; }
+}
+trap 'finish; rm -rf "$WORK"' EXIT
+
+# timed_job STEP N SCRIPT: runs the Spark Job spark-scale-STEP-xN and sets JOB_SUBMIT (SPARK_SUBMIT_SECONDS), JOB_TOTAL, JOB_PEAK (MiB),
+# JOB_OOM (yes | no | JVM: Java OutOfMemoryError without a pod kill); returns the status of the Job
+timed_job() {
+  local job="scale-$1-x$2" log="$WORK/$1-x$2.log" top="$WORK/top-$1-x$2.txt" status=0 start end sampler reason code
+  # samples of kubectl top pod during the Job (metrics-server may be missing: then the file stays empty)
+  ( while sleep 5; do kubectl top pod -l job-name="spark-$job" --no-headers 2>/dev/null || true; done ) > "$top" &
+  sampler=$!
+  start=$(now)
+  SPARK_JOB_TIMEOUT="$SCALE_JOB_TIMEOUT" spark_step "$job" "$3" 2>&1 | tee "$log" || status=$?
+  end=$(now)
+  kill "$sampler" 2>/dev/null || true
+  wait "$sampler" 2>/dev/null || true   # reaps it quietly
+  JOB_TOTAL=$(secs "$start" "$end")
+  JOB_SUBMIT=$(awk -F= '/^SPARK_SUBMIT_SECONDS=/ {v = $2} END {print v}' "$log")
+  JOB_PEAK=$(awk '{m = $3 + 0; if ($3 ~ /Gi$/) m *= 1024; if (m > max) max = m} END {if (max) printf "%d", max}' "$top")
+  reason="$(kubectl get pods -l job-name="spark-$job" -o jsonpath='{.items[*].status.containerStatuses[*].state.terminated.reason}' 2>/dev/null || true)"
+  code="$(kubectl get pods -l job-name="spark-$job" -o jsonpath='{.items[*].status.containerStatuses[*].state.terminated.exitCode}' 2>/dev/null || true)"
+  JOB_OOM=no
+  if [ "$reason" = OOMKilled ]; then JOB_OOM=yes; elif grep -q OutOfMemoryError "$log"; then JOB_OOM=JVM; fi
+  echo "job spark-$job: submit ${JOB_SUBMIT:-n/a}s, total ${JOB_TOTAL}s, peak ${JOB_PEAK:-n/a} MiB ($(wc -l < "$top" | tr -d ' ') samples), OOMKilled: $JOB_OOM (reason: ${reason:-none}, exit ${code:-n/a})"
+  if [ "$status" -ne 0 ]; then
+    echo "FAILED: job spark-$job did not succeed. Last error lines of its log:"
+    grep -E 'Error|Exception|Killed|failed|timeout' "$log" | tail -4 | cut -c1-200 || true
+  fi
+  return "$status"
+}
+
+# run_scale N: one scale; the line of RESULTS is written in every case, returns 1 if the upload, a Job or a check failed
+run_scale() {
+  local n="$1" dest="s3://$BUCKET/scale_x$1" start end bytes rows silver="-" gold="-" peak=0 oom=no checks="-" duck="-" failed=0
+  echo "=== scale x$n: build the scaled bronze file and upload it to $dest/bronze"
+  rows=0 bytes=0
+  start=$(now)
+  if python3 src/scale/scale_csv.py "$WORK/one.csv" "$n" "$WORK/rows1" | s3 cp - "$dest/bronze/regularite_tgv/$REG" --only-show-errors; then
+    end=$(now)
+    s3 cp "$PROJECT/bronze/frequentation_gares/$FREQ" "$dest/bronze/frequentation_gares/$FREQ" --only-show-errors
+    rows=$(( $(cat "$WORK/rows1") * n ))
+    bytes=$(s3 ls "$dest/bronze/regularite_tgv/$REG" | awk '{print $3}')
+    echo "upload of the x$n file: $(secs "$start" "$end")s, $rows rows, $bytes bytes ($(s3 ls "$dest/bronze/regularite_tgv/$REG" --human-readable | awk '{print $3, $4}'))"
+  else
+    echo "FAILED: build or upload of the x$n file"; silver="upload FAILED"; failed=1
+  fi
+
+  if [ "$failed" -eq 0 ]; then
+    export S3_PREFIX="scale_x$n"   # apply_config (inside spark_step) writes it in the ConfigMap, the Jobs read it
+    echo "=== scale x$n: Spark Job silver (S3_PREFIX=$S3_PREFIX)"
+    if timed_job silver "$n" src/spark/silver.py; then
+      silver="${JOB_SUBMIT:-n/a} ($JOB_TOTAL)"
+    else
+      silver="FAILED"; failed=1
+    fi
+    peak="${JOB_PEAK:-0}"; oom="$JOB_OOM"
+  fi
+  if [ "$failed" -eq 0 ]; then
+    echo "=== scale x$n: Spark Job gold"
+    if timed_job gold "$n" src/spark/gold.py; then
+      gold="${JOB_SUBMIT:-n/a} ($JOB_TOTAL)"
+    else
+      gold="FAILED"; failed=1
+    fi
+    if [ "${JOB_PEAK:-0}" -gt "$peak" ]; then peak="$JOB_PEAK"; fi
+    if [ "$JOB_OOM" != no ]; then oom="$JOB_OOM"; fi
+  fi
+  export S3_PREFIX="$PROJECT_PREFIX"
+
+  if [ "$failed" -eq 0 ]; then
+    echo "=== scale x$n: DuckDB (this pod): gold tables against the project tables"
+    { duckdb_secret_sql
+      echo "SET VARIABLE proj = '$PROJECT';"
+      echo "SET VARIABLE scale = '$dest';"
+      echo "SET VARIABLE factor = $n;"
+      echo "SET VARIABLE min_trains = $MIN_TRAINS;"
+      cat src/scale/scale_checks.sql; } | duckdb -init /dev/null -bail -list -noheader 2>&1 | tee "$WORK/checks-$n.txt" || true
+    checks="$(grep -c '^SCALE CHECK .*: OK' "$WORK/checks-$n.txt" || true)/$(grep -c '^SCALE CHECK ' "$WORK/checks-$n.txt" || true)"
+    grep -q '^SCALE CHECKS OK' "$WORK/checks-$n.txt" || { failed=1; checks="$checks FAILED"; }
+
+    echo "=== scale x$n: DuckDB recomputes the whole yearly table from the raw x$n file"
+    start=$(now)
+    { duckdb_secret_sql
+      echo "SET VARIABLE src = '$dest/bronze/regularite_tgv/$REG';"
+      echo "SET VARIABLE out = '$dest/gold/yearly_punctuality';"
+      cat src/scale/scale_duckdb.sql; } | duckdb -init /dev/null -bail -list -noheader 2>&1 | tee "$WORK/duck-$n.txt" || true
+    end=$(now)
+    duck=$(secs "$start" "$end")
+    echo "duckdb on the raw x$n file ($bytes bytes): ${duck}s, whole yearly table recomputed and compared"
+    grep -q '^DUCKDB SCALE CHECK OK' "$WORK/duck-$n.txt" || { failed=1; duck="$duck FAILED"; }
+  fi
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "x$n" "$rows" "$(awk -v b="$bytes" 'BEGIN {printf "%.1f", b / 1e6}')" "$silver" "$gold" \
+    "$([ "$peak" -gt 0 ] && echo "$peak" || echo n/a)" "$oom" "$checks" "$duck" >> "$RESULTS"
+  return "$failed"
+}
 
 apply_config  # fails fast if the S3 credentials are expired
-echo "=== 1. build and upload the ${COPIES}x file"
-s3 cp "$SOURCE" "$WORK/one.csv" --only-show-errors
-head -n 1 "$WORK/one.csv" > "$WORK/header.csv"
-tail -n +2 "$WORK/one.csv" > "$WORK/body.csv"
-[ -n "$(tail -c 1 "$WORK/body.csv")" ] && echo >> "$WORK/body.csv"  # the body must end with a newline before the next copy
-start=$(date +%s.%N)
-{ cat "$WORK/header.csv"; for _ in $(seq "$COPIES"); do cat "$WORK/body.csv"; done; } \
-  | s3 cp - "$BIG" --expected-size $((COPIES * $(wc -c < "$WORK/body.csv") + $(wc -c < "$WORK/header.csv"))) --only-show-errors
-end=$(date +%s.%N)
-awk -v s="$start" -v e="$end" 'BEGIN {printf "upload of the 100x file: %.2fs\n", e - s}'
-echo "1x file: $(wc -c < "$WORK/one.csv") bytes; ${COPIES}x file on S3:"
-s3 ls "$BIG" --human-readable
+s3 cp "$PROJECT/bronze/regularite_tgv/$REG" "$WORK/one.csv" --only-show-errors
+overall=0
+for n in "${FACTORS[@]}"; do
+  run_scale "$n" || { overall=1; echo "scale x$n failed: the larger scales are not run"; break; }
+done
 
-echo "=== 2. Spark Job on the ${COPIES}x file"
-# samples of kubectl top pod during the Job (metrics-server may be missing: then the file stays empty)
-( while sleep 5; do kubectl top pod -l job-name=spark-scale-x100 --no-headers 2>/dev/null || true; done ) > "$WORK/top.txt" &
-sampler=$!
-status=0
-start=$(date +%s.%N)
-spark_step scale-x100 src/spark/scale_x100.py || status=$?
-end=$(date +%s.%N)
-kill "$sampler" 2>/dev/null || true
-awk -v s="$start" -v e="$end" 'BEGIN {printf "job total (creation, clone, spark-submit, logs): %.2fs\n", e - s}'
+echo "=== summary (silver s, gold s: SPARK_SUBMIT_SECONDS (job total seen from here); peak MiB: kubectl top pod)"
+{ printf '| %-6s | %-8s | %-7s | %-16s | %-16s | %-8s | %-9s | %-7s | %-9s |\n' scale rows "raw MB" "silver s" "gold s" "peak MiB" OOMKilled checks "duckdb s"
+  while IFS=$'\t' read -r n rows mb silver gold peak oom checks duck; do
+    printf '| %-6s | %-8s | %-7s | %-16s | %-16s | %-8s | %-9s | %-7s | %-9s |\n' "$n" "$rows" "$mb" "$silver" "$gold" "$peak" "$oom" "$checks" "$duck"
+  done < "$RESULTS"; }
+[ "$overall" -eq 0 ] || echo "SCALE TEST FAILED: see the FAILED lines above (a Job killed for memory at this size is a measured result, not a script error)"
 
-echo "=== 3. pod of the Job"
-kubectl get pods -l job-name=spark-scale-x100 -o custom-columns='POD:.metadata.name,PHASE:.status.phase,REASON:.status.containerStatuses[0].state.terminated.reason,EXIT:.status.containerStatuses[0].state.terminated.exitCode,RESTARTS:.status.containerStatuses[0].restartCount,MEM_LIMIT:.spec.containers[0].resources.limits.memory'
-reason="$(kubectl get pods -l job-name=spark-scale-x100 -o jsonpath='{.items[*].status.containerStatuses[*].state.terminated.reason}')"
-echo "OOMKilled: $([ "$reason" = OOMKilled ] && echo YES || echo no) (terminated reason: ${reason:-none})"
-if [ -s "$WORK/top.txt" ]; then
-  echo "kubectl top pod, sample with the highest memory (of $(wc -l < "$WORK/top.txt") samples):"
-  awk '{m = $3; sub(/Mi$/, "", m); if (m + 0 > max) {max = m + 0; line = $0}} END {if (line) print line}' "$WORK/top.txt"
-else
-  echo "kubectl top pod: not available (no metrics) or no sample taken during the Job"
-fi
-[ "$status" -eq 0 ] || { echo "scale Job failed"; exit 1; }
-
-echo "=== 4. DuckDB on the ${COPIES}x file of S3 (vscode pod)"
-start=$(date +%s.%N)
-{ duckdb_secret_sql
-  echo "SET VARIABLE src = '$BIG';"
-  echo "SET VARIABLE out = '$SCALE/gold_yearly';"
-  cat src/scale/scale_duckdb.sql; } | duckdb -init /dev/null -bail -header -list
-end=$(date +%s.%N)
-awk -v s="$start" -v e="$end" 'BEGIN {printf "duckdb on the 100x file: %.2fs (secret, read of 291 MB from S3, aggregation, comparison)\n", e - s}'
-
-echo "=== 5. size of what was created, then clean-up"
-s3 ls "$SCALE/" --recursive --human-readable --summarize
-s3 rm "$SCALE/bronze/" --recursive --only-show-errors
-echo "deleted $SCALE/bronze/, kept:"
-s3 ls "$SCALE/" --recursive --human-readable
+echo "=== clean-up: delete bronze, silver and quarantine of the scaled runs (gold is kept)"
+cleanup; cleanup_done=1
+for n in "${FACTORS[@]}"; do
+  echo "left in s3://$BUCKET/scale_x$n/:"
+  s3 ls "s3://$BUCKET/scale_x$n/" --recursive --human-readable --summarize | sed -E 's/^/  /' || true
+done
+finish
+echo "ConfigMap project-config: S3_PREFIX = $(kubectl get configmap project-config -o jsonpath='{.data.S3_PREFIX}')"
+[ "$overall" -eq 0 ] || exit 1

@@ -116,7 +116,11 @@ def main():
 
     # ---------------------------------------------------------------- regularite
     bronze_csv = path("bronze", "regularite_tgv", "regularite-mensuelle-tgv-aqst.csv")
-    first_bytes = bytes(spark.read.format("binaryFile").load(bronze_csv).first()["content"][:3])
+    # 3 bytes only: binaryFile would load the whole file into memory (Java heap OOM on the x100 scale copy)
+    jpath = spark._jvm.org.apache.hadoop.fs.Path(bronze_csv)
+    stream = jpath.getFileSystem(spark._jsc.hadoopConfiguration()).open(jpath)
+    first_bytes = bytes(stream.read() for _ in range(3))
+    stream.close()
     print("BOM check: first 3 bytes of the file =", first_bytes.hex(), "(efbbbf = UTF-8 BOM)")
     raw = read_csv(spark, bronze_csv, REGULARITE_SCHEMA).cache()
     typed = build_regularite(raw).cache()

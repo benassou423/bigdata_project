@@ -10,8 +10,12 @@
 #   sensitivity -> 08_sensitivity.log  DuckDB: route ranking at 500 / 1,000 / 3,000 trains, checked against gold; NOT part of the default steps
 #   iceberg -> 09_iceberg.log  Spark Job: the 4 gold tables as Iceberg tables (course modules 8-10), then DuckDB reads one of them;
 #                             NOT part of the default steps (needs the Iceberg jar from Maven Central)
-#   scale  -> 10_scale.log    scale test x100: 100x copy of the bronze CSV, Spark Job and DuckDB on it, then the copy is deleted;
-#                             NOT part of the default steps (uploads about 291 MB to the bucket for a few minutes)
+#   scale  -> 10_scale.log    scale test x10 and x100: the REAL silver and gold Jobs on a scaled copy of bronze (s3://<bucket>/scale_xN/,
+#                             arrival station suffixed ' #k' per copy so that silver keeps every row), timed, peak memory and OOMKilled,
+#                             DuckDB checks of the gold tables (exactly N times the project totals) and a timed recomputation from the raw
+#                             file; a summary table, then bronze, silver and quarantine of the copies are deleted (gold kept). Exits 1 if a
+#                             Job fails (e.g. OOM at x100) after printing the x10 results. Needs silver and gold of the current commit first.
+#                             NOT part of the default steps (uploads about 30 MB then 296 MB, runs 4 Spark Jobs, about 15 to 30 minutes)
 #   snapshot -> 01_snapshot.log  uploads the raw files committed in data/snapshot/ to bronze instead of downloading them
 #                             (use it instead of ingest when the live SNCF export has changed); NOT part of the default steps
 # Usage: ./src/run_pipeline.sh [step ...]      e.g. ./src/run_pipeline.sh silver gold   (default: ingest silver gold verify)

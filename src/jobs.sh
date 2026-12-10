@@ -70,6 +70,7 @@ spark_local() {
 
 # spark_step NAME SCRIPT: runs a Spark script as the Kubernetes Job spark-NAME (k8s/job-spark.yaml)
 # SPARK_PACKAGES (optional, comma separated Maven coordinates) is given to spark-submit --packages: only the iceberg step sets it.
+# SPARK_JOB_TIMEOUT (optional, seconds, default 900) is how long to wait for the Job: only src/scale/run_scale.sh raises it.
 spark_step() {
   if [ "${SPARK_MODE:-job}" = local ]; then spark_local "$2"; return; fi
   check_pushed || return 1
@@ -81,5 +82,5 @@ spark_step() {
   sed -e "s|__STEP__|$1|g" -e "s|__SPARK_SCRIPT__|$2|" -e "s|__GIT_REF__|$(git rev-parse HEAD)|" \
       -e "s|__GIT_URL__|$url|" -e "s|__SPARK_PACKAGES__|${SPARK_PACKAGES:-}|" \
     k8s/job-spark.yaml | kubectl apply -f -
-  run_job "spark-$1" 900  # the image is large: the first pull can take minutes
+  run_job "spark-$1" "${SPARK_JOB_TIMEOUT:-900}"  # the image is large: the first pull can take minutes; the scale step allows longer
 }
