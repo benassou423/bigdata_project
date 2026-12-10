@@ -144,6 +144,8 @@ s3 cp "$PROJECT/bronze/regularite_tgv/$REG" "$WORK/one.csv" --only-show-errors
 overall=0
 for n in "${FACTORS[@]}"; do
   run_scale "$n" || { overall=1; echo "scale x$n failed: the larger scales are not run"; break; }
+  # the quota counts finished pods (count/pods = 8): free the slots of this scale before the next one (logs are in this log)
+  [ "$n" = "${FACTORS[-1]}" ] || kubectl delete job "spark-scale-silver-x$n" "spark-scale-gold-x$n" --ignore-not-found
 done
 
 echo "=== summary (silver s, gold s: SPARK_SUBMIT_SECONDS (job total seen from here); peak MiB: kubectl top pod)"
