@@ -86,6 +86,8 @@ the snapshot), zero differences from Spark Gold and `RANKING CHECK OK`. The
 output then gives the coverage and the five least punctual eligible routes at
 each threshold (500, 1,000 and 3,000). Coverage is the share of operated
 national TGV trains in Silver for 2025 that belong to the eligible routes.
+The last line, `top5_unchanged_at_1000`, checks the report statement that the five
+least punctual routes are the same at 1,000 trains as at 500 (`true` on the snapshot).
 See [evidence 09](../evidence/09_route_threshold_sensitivity.jpg)
 (`./src/show_evidence.sh 09`).
 
