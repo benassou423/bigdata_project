@@ -1,4 +1,4 @@
-=== step 07 facts | 2026-12-08 17:36:38 UTC | bucket: user-b-assouline-ece | commit: 5a93f6c
+=== step 07 facts | 2026-12-10 13:29:39 UTC | bucket: user-b-assouline-ece | commit: 1a795ed
 true
 FACT raw_rows = 12907
 FACT multiline_comment_rows = 351
@@ -28,4 +28,4 @@ FACT example_2019_11_NIMES_PARIS_LYON_mean_delay_late_trains_min = -40.1
 FACT months_in_2026 = 9
 FACT mapping_file_distinct_stations = 14
 FACT PARIS_VAUGIRARD_national_departures_2025 = 0
-=== step 07 facts finished | 2026-12-08 17:36:39 UTC
+=== step 07 facts finished | 2026-12-10 13:29:40 UTC

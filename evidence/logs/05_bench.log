@@ -1,25 +1,28 @@
-=== step 05 bench | 2026-12-08 18:19:03 UTC | bucket: user-b-assouline-ece | commit: 20ae687
-2026-12-08T18:19:07Z bucket=user-b-assouline-ece
+=== step 05 bench | 2026-12-10 13:29:40 UTC | bucket: user-b-assouline-ece | commit: 1a795ed
+2026-12-10T13:29:44Z bucket=user-b-assouline-ece
 bronze CSV (regularite)                 2909048 bytes    1 object(s)
-silver Parquet (regularite)             1245180 bytes   11 object(s)
+silver Parquet (regularite)             1245179 bytes   11 object(s)
 Parquet is 42.8% of the CSV size (compression ratio 2.3x)
 Note: silver also holds typed columns (month, route, flags...) and is split into one folder per year.
-2026-12-08T18:19:07Z bucket=user-b-assouline-ece
-run 1 spark  silver+gold: spark-submit 137.92s, job total 161.83s
-run 1 duckdb yearly table: 0.92s
-run 2 spark  silver+gold: spark-submit 133.73s, job total 156.36s
-run 2 duckdb yearly table: 0.83s
-run 3 spark  silver+gold: spark-submit 138.19s, job total 167.27s
-run 3 duckdb yearly table: 0.79s
-median spark  spark-submit (silver + gold, 9 outputs): 137.92s
-median spark  job total (silver + gold)              : 161.83s
-median duckdb (yearly table only)                    : 0.83s
+2026-12-10T13:29:44Z bucket=user-b-assouline-ece, copy s3://user-b-assouline-ece/project/bronze -> s3://user-b-assouline-ece/bench/bronze
+run 1 spark  silver+gold: spark-submit 129.51s, job total 151.14s
+run 1 duckdb yearly table only: 0.93s
+run 1 duckdb full verification (4 gold tables + checks): 8.02s
+run 2 spark  silver+gold: spark-submit 131.55s, job total 161.51s
+run 2 duckdb yearly table only: 0.92s
+run 2 duckdb full verification (4 gold tables + checks): 8.43s
+run 3 spark  silver+gold: spark-submit 130.36s, job total 151.03s
+run 3 duckdb yearly table only: 0.75s
+run 3 duckdb full verification (4 gold tables + checks): 8.33s
+median spark  spark-submit (silver + gold, 9 outputs): 130.36s
+median spark  job total (silver + gold)              : 151.14s
+median duckdb (yearly table only, NOT like for like)   : 0.92s
+median duckdb (full verification, like for like)      : 8.33s
 secret/project-s3 unchanged
 configmap/project-config unchanged
-job.batch "spark-bench-schema" deleted from user-b-assouline-ece namespace
 job.batch/spark-bench-schema created
 image id: docker.io/inseefrlab/onyxia-vscode-pyspark@sha256:74f24c7ceb55b144b084bb3f22e032ec9df139a3e19c73f53a86461fcade6be6
-commit 20ae687 | Tue Dec  8 06:27:23 PM UTC 2026 | namespace user-b-assouline-ece
+commit 1a795ed | Thu Dec 10 01:38:07 PM UTC 2026 | namespace user-b-assouline-ece
 WARNING: Using incubator modules: jdk.incubator.vector
 
 === Inferred schema (inferSchema=True)
@@ -60,8 +63,8 @@ first column name: 'date' (contains the BOM if it starts with \ufeff)
 +-------------------+
 
 
-inferSchema=True : 1.67s median of 3 (rows: 12907), reads the file twice (one pass to infer, one to load)
-explicit schema  : 0.57s median of 3 (rows: 12907)
+inferSchema=True : 1.61s median of 3 (rows: 12907), reads the file twice (one pass to infer, one to load)
+explicit schema  : 0.56s median of 3 (rows: 12907)
 speed-up: 2.9x
-SPARK_SUBMIT_SECONDS=33.16
-=== step 05 bench finished | 2026-12-08 18:28:02 UTC
+SPARK_SUBMIT_SECONDS=31.77
+=== step 05 bench finished | 2026-12-10 13:38:47 UTC

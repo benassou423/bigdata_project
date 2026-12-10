@@ -1,0 +1,65 @@
+=== step 10 scale | 2026-12-10 13:28:10 UTC | bucket: user-b-assouline-ece | commit: 1a795ed
+secret/project-s3 unchanged
+configmap/project-config unchanged
+=== 1. build and upload the 100x file
+upload of the 100x file: 4.44s
+1x file: 2909048 bytes; 100x file on S3:
+2026-12-10 13:28:19  277.4 MiB regularite-mensuelle-tgv-aqst.csv
+=== 2. Spark Job on the 100x file
+secret/project-s3 unchanged
+configmap/project-config unchanged
+job.batch/spark-scale-x100 created
+image id: docker.io/inseefrlab/onyxia-vscode-pyspark@sha256:74f24c7ceb55b144b084bb3f22e032ec9df139a3e19c73f53a86461fcade6be6
+commit 1a795ed | Thu Dec 10 01:28:28 PM UTC 2026 | namespace user-b-assouline-ece
+WARNING: Using incubator modules: jdk.incubator.vector
+input rows: 1x = 12907, 100x = 1290700
+time: 1x 10.83s, 100x 7.12s (read + aggregate, JVM already started)
+year | trains_operated 1x | trains_operated 100x | late_arrivals 100x
+2018 | 383053 | 38305300 | 6819900
+2019 | 368835 | 36883500 | 5101200
+2020 | 250584 | 25058400 | 3107900
+2021 | 366568 | 36656800 | 4134100
+2022 | 430843 | 43084300 | 6173900
+2023 | 430062 | 43006200 | 6311900
+2024 | 439992 | 43999200 | 6021800
+2025 | 434624 | 43462400 | 6541200
+2026 | 318473 | 31847300 | 5963800
+1x equals gold/yearly_punctuality (All): True
+SCALE CHECK OK: every yearly total of the 100x file is exactly 100 times the 1x total
+SPARK_SUBMIT_SECONDS=39.64
+job total (creation, clone, spark-submit, logs): 51.64s
+=== 3. pod of the Job
+POD                      PHASE       REASON      EXIT   RESTARTS   MEM_LIMIT
+spark-scale-x100-mnqk9   Succeeded   Completed   0      0          2000Mi
+OOMKilled: no (terminated reason: Completed)
+kubectl top pod, sample with the highest memory (of 6 samples):
+spark-scale-x100-mnqk9   1827m   495Mi   
+=== 4. DuckDB on the 100x file of S3 (vscode pod)
+Success
+true
+year|trains_operated|late_arrivals
+2018|38305300|6819900
+2019|36883500|5101200
+2020|25058400|3107900
+2021|36656800|4134100
+2022|43084300|6173900
+2023|43006200|6311900
+2024|43999200|6021800
+2025|43462400|6541200
+2026|31847300|5963800
+validation
+DUCKDB SCALE CHECK OK: same yearly totals as the Spark Job
+duckdb on the 100x file: 9.19s (secret, read of 291 MB from S3, aggregation, comparison)
+=== 5. size of what was created, then clean-up
+2026-12-10 13:28:19  277.4 MiB project/scale_x100/bronze/regularite_tgv/regularite-mensuelle-tgv-aqst.csv
+2026-12-10 13:29:00    0 Bytes project/scale_x100/gold_yearly/
+2026-12-10 13:29:04   11.5 KiB project/scale_x100/gold_yearly/_SUCCESS
+2026-12-10 13:29:04    1.1 KiB project/scale_x100/gold_yearly/part-00000-1167d949-02ab-4fe9-abfe-0d6aa6f95871-c000.snappy.parquet
+
+Total Objects: 4
+   Total Size: 277.4 MiB
+deleted s3://user-b-assouline-ece/project/scale_x100/bronze/, kept:
+2026-12-10 13:29:00    0 Bytes project/scale_x100/gold_yearly/
+2026-12-10 13:29:04   11.5 KiB project/scale_x100/gold_yearly/_SUCCESS
+2026-12-10 13:29:04    1.1 KiB project/scale_x100/gold_yearly/part-00000-1167d949-02ab-4fe9-abfe-0d6aa6f95871-c000.snappy.parquet
+=== step 10 scale finished | 2026-12-10 13:29:29 UTC
