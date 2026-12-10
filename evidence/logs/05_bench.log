@@ -1,28 +1,28 @@
-=== step 05 bench | 2026-12-10 17:27:01 UTC | bucket: user-b-assouline-ece | commit: fb0d490
-2026-12-10T17:27:05Z bucket=user-b-assouline-ece
+=== step 05 bench | 2026-12-10 19:03:13 UTC | bucket: user-b-assouline-ece | commit: bb54c6d
+2026-12-10T19:03:18Z bucket=user-b-assouline-ece
 bronze CSV (regularite)                 2909048 bytes    1 file(s)
-silver Parquet (regularite)             1232461 bytes    9 file(s)
-Parquet is 42.4% of the CSV size (compression ratio 2.4x)
+silver Parquet (regularite)             1237401 bytes    9 file(s)
+Parquet is 42.5% of the CSV size (compression ratio 2.4x)
 Note: silver also holds typed columns (month, route, flags...) and is split into one folder per year.
-2026-12-10T17:27:05Z bucket=user-b-assouline-ece, copy s3://user-b-assouline-ece/project/bronze -> s3://user-b-assouline-ece/bench/bronze
-run 1 spark  silver+gold: spark-submit 139.10s, job total 167.08s
-run 1 duckdb yearly table only: 0.68s
-run 1 duckdb full verification (4 gold tables + checks): 8.59s
-run 2 spark  silver+gold: spark-submit 140.95s, job total 167.41s
-run 2 duckdb yearly table only: 0.86s
-run 2 duckdb full verification (4 gold tables + checks): 9.21s
-run 3 spark  silver+gold: spark-submit 139.86s, job total 167.37s
-run 3 duckdb yearly table only: 0.82s
-run 3 duckdb full verification (4 gold tables + checks): 8.87s
-median spark  spark-submit (silver + gold, 9 outputs): 139.86s
-median spark  job total (silver + gold)              : 167.37s
-median duckdb (yearly table only, NOT like for like)   : 0.82s
-median duckdb (full verification, all checks, no output written): 8.87s
+2026-12-10T19:03:18Z bucket=user-b-assouline-ece, copy s3://user-b-assouline-ece/project/bronze -> s3://user-b-assouline-ece/bench/bronze
+run 1 spark  silver+gold: spark-submit 141.64s, job total 166.85s
+run 1 duckdb yearly table only: 0.84s
+run 1 duckdb full verification (4 gold tables + checks): 9.31s
+run 2 spark  silver+gold: spark-submit 144.34s, job total 172.53s
+run 2 duckdb yearly table only: 0.70s
+run 2 duckdb full verification (4 gold tables + checks): 9.13s
+run 3 spark  silver+gold: spark-submit 141.48s, job total 166.60s
+run 3 duckdb yearly table only: 0.88s
+run 3 duckdb full verification (4 gold tables + checks): 9.30s
+median spark  spark-submit (silver + gold, 9 outputs): 141.64s
+median spark  job total (silver + gold)              : 166.85s
+median duckdb (yearly table only, NOT like for like)   : 0.84s
+median duckdb (full verification, all checks, no output written): 9.30s
 secret/project-s3 unchanged
 configmap/project-config unchanged
 job.batch/spark-bench-schema created
 image id: docker.io/inseefrlab/onyxia-vscode-pyspark@sha256:74f24c7ceb55b144b084bb3f22e032ec9df139a3e19c73f53a86461fcade6be6
-commit fb0d490 | Thu Dec 10 05:36:08 PM UTC 2026 | namespace user-b-assouline-ece
+commit bb54c6d | Thu Dec 10 07:12:27 PM UTC 2026 | namespace user-b-assouline-ece
 WARNING: Using incubator modules: jdk.incubator.vector
 
 === Inferred schema (inferSchema=True)
@@ -63,10 +63,10 @@ first column name: 'date' (contains the BOM if it starts with \ufeff)
 +-------------------+
 
 
-inferSchema=True : 1.70s median of 3 (rows: 12907), reads the file twice (one pass to infer, one to load)
-explicit schema  : 0.57s median of 3 (rows: 12907)
-speed-up: 3.0x
-SPARK_SUBMIT_SECONDS=32.49
-small files: plain partitionBy(year)         : 72 objects, 2390280 bytes, spark-submit 85.38s, job total 99.13s
-small files: repartition(year) + partitionBy : 9 objects, 1232461 bytes, spark-submit 77.22s, job total 88.84s
-=== step 05 bench finished | 2026-12-10 17:40:05 UTC
+inferSchema=True : 1.75s median of 3 (rows: 12907), reads the file twice (one pass to infer, one to load)
+explicit schema  : 0.67s median of 3 (rows: 12907)
+speed-up: 2.6x
+SPARK_SUBMIT_SECONDS=32.45
+small files: plain partitionBy(year)         : 72 objects, 2427538 bytes, spark-submit 86.47s, job total 99.25s
+small files: repartition(year) + partitionBy : 9 objects, 1237401 bytes, spark-submit 78.02s, job total 88.75s
+=== step 05 bench finished | 2026-12-10 19:16:23 UTC
