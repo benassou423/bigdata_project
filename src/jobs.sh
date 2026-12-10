@@ -15,7 +15,7 @@ apply_config() {
     --from-literal=AWS_SECRET_ACCESS_KEY="${AWS_SECRET_ACCESS_KEY:?not set}" \
     --from-literal=AWS_SESSION_TOKEN="${AWS_SESSION_TOKEN:-}" \
     --dry-run=client -o yaml | kubectl apply -f -
-  sed -e "s|__S3_BUCKET__|$BUCKET|" \
+  sed -e "s|__S3_BUCKET__|$BUCKET|" -e "s|__S3_PREFIX__|$S3_PREFIX|" -e "s|__MIN_TRAINS__|$MIN_TRAINS|" \
       -e "s|__EXPECTED_SHA256_REGULARITE__|${EXPECTED_SHA256_REGULARITE:-}|" \
       -e "s|__EXPECTED_SHA256_FREQUENTATION__|${EXPECTED_SHA256_FREQUENTATION:-}|" \
       k8s/configmap-project.yaml | kubectl apply -f -
@@ -61,12 +61,14 @@ spark_local() {
   local start end
   start=$(date +%s.%N)
   spark-submit --driver-memory "${DRIVER_MEMORY:-512m}" --master local[2] \
+    ${SPARK_PACKAGES:+--packages "$SPARK_PACKAGES"} \
     --conf spark.sql.session.timeZone=UTC --conf spark.ui.showConsoleProgress=false "$1"
   end=$(date +%s.%N)
   awk -v s="$start" -v e="$end" 'BEGIN {printf "SPARK_SUBMIT_SECONDS=%.2f\n", e - s}'
 }
 
 # spark_step NAME SCRIPT: runs a Spark script as the Kubernetes Job spark-NAME (k8s/job-spark.yaml)
+# SPARK_PACKAGES (optional, comma separated Maven coordinates) is given to spark-submit --packages: only the iceberg step sets it.
 spark_step() {
   if [ "${SPARK_MODE:-job}" = local ]; then spark_local "$2"; return; fi
   check_pushed || return 1
@@ -76,7 +78,7 @@ spark_step() {
   url="$(git remote get-url origin | sed -E -e 's|^git@([^:]+):|https://\1/|' -e 's|^ssh://git@|https://|')"
   kubectl delete job "spark-$1" --ignore-not-found
   sed -e "s|__STEP__|$1|g" -e "s|__SPARK_SCRIPT__|$2|" -e "s|__GIT_REF__|$(git rev-parse HEAD)|" \
-      -e "s|__GIT_URL__|$url|" \
+      -e "s|__GIT_URL__|$url|" -e "s|__SPARK_PACKAGES__|${SPARK_PACKAGES:-}|" \
     k8s/job-spark.yaml | kubectl apply -f -
   run_job "spark-$1" 900  # the image is large: the first pull can take minutes
 }

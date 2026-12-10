@@ -3,6 +3,7 @@
 #   __SPARK_SCRIPT__  e.g. src/spark/silver.py
 #   __GIT_REF__       commit of this repository to run (the Job clones it from GitHub, so it must be pushed)
 #   __GIT_URL__       https URL of the origin remote (spark_step in src/jobs.sh converts an ssh URL)
+#   __SPARK_PACKAGES__ Maven coordinates for spark-submit --packages, empty for every step except iceberg
 # Why a Job: inside the vscode pod (2000Mi limit, ~1 GB used by code-server) spark-submit gets OOM-killed.
 # The Job has its own memory. Same image as the vscode-pyspark service (Spark 4.1.1, hadoop-aws jars).
 # --master local[2] and --driver-memory 1g override /opt/spark/conf/spark-defaults.conf, which points to a
@@ -30,7 +31,9 @@ spec:
               git checkout --quiet "$GIT_REF"
               echo "commit $(git rev-parse --short HEAD) | $(date -u) | namespace $NAMESPACE"
               start=$(date +%s.%N)
+              # --packages is added only when SPARK_PACKAGES is not empty (Iceberg runtime jar, downloaded from Maven Central)
               spark-submit --master local[2] --driver-memory 1g \
+                ${SPARK_PACKAGES:+--packages "$SPARK_PACKAGES" --conf spark.jars.ivy=/tmp/.ivy2} \
                 --conf spark.sql.session.timeZone=UTC --conf spark.ui.showConsoleProgress=false "$SPARK_SCRIPT"
               end=$(date +%s.%N)
               # read by src/bench/bench_engines.sh: wall time of spark-submit alone (JVM start included)
@@ -40,6 +43,8 @@ spec:
               value: "__GIT_URL__"
             - name: GIT_REF
               value: "__GIT_REF__"
+            - name: SPARK_PACKAGES
+              value: "__SPARK_PACKAGES__"
             - name: SPARK_SCRIPT
               value: "__SPARK_SCRIPT__"
             - name: NAMESPACE
