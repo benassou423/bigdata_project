@@ -43,12 +43,12 @@ SELECT date, upper(trim(gare_depart)) AS dep, upper(trim(gare_arrivee)) AS arr,
        count(*) AS n_rows, count(DISTINCT service) AS n_services
 FROM raw GROUP BY ALL HAVING count(*) > 1;
 
--- National routes of 2025 with at least 500 operated trains, ranked from the least punctual (as gold/routes_2025).
+-- National routes of 2025 with at least min_trains operated trains (variable set by run_facts.sh), ranked from the least punctual (as gold/routes_2025).
 CREATE OR REPLACE TEMP TABLE routes_2025 AS
 SELECT rank() OVER (ORDER BY pct_late DESC) AS rank, route, trains_operated, pct_late
 FROM (SELECT departure_station || ' - ' || arrival_station AS route, sum(operated) AS trains_operated,
              100.0 * sum(late) / sum(operated) AS pct_late
-      FROM clean WHERE year = 2025 AND service = 'National' GROUP BY route HAVING sum(operated) >= 500);
+      FROM clean WHERE year = 2025 AND service = 'National' GROUP BY route HAVING sum(operated) >= getvariable('min_trains'));
 
 CREATE OR REPLACE TEMP TABLE cancelled_2018 AS
 SELECT right(date, 2) AS month, sum(cancelled) AS cancelled FROM clean WHERE year = 2018 GROUP BY month;

@@ -1,7 +1,9 @@
 # Non-secret settings of the project, read by the ingest Job and the Spark Jobs (envFrom).
 # The S3 credentials are NOT here: they live in the Secret "project-s3" (apply_config in src/jobs.sh).
-# apply_config (src/jobs.sh) replaces the three __PLACEHOLDERS__ with sed before applying this file:
+# apply_config (src/jobs.sh) replaces the __PLACEHOLDERS__ with sed before applying this file:
 #   __S3_BUCKET__  the bucket of the student (one source of truth: src/env.sh), so that nobody else writes into it
+#   __S3_PREFIX__  "project" by default; the engine benchmark runs the Spark Jobs with S3_PREFIX=bench (src/bench/bench_engines.sh)
+#   __MIN_TRAINS__ minimum operated trains to rank a route or a station (src/env.sh, default 500)
 #   __EXPECTED_SHA256_REGULARITE__ / __EXPECTED_SHA256_FREQUENTATION__  optional, empty = no check (see the ingest Job)
 apiVersion: v1
 kind: ConfigMap
@@ -9,7 +11,8 @@ metadata:
   name: project-config
 data:
   S3_BUCKET: "__S3_BUCKET__"
-  S3_PREFIX: "project"
+  S3_PREFIX: "__S3_PREFIX__"
+  MIN_TRAINS: "__MIN_TRAINS__"
   AWS_S3_ENDPOINT: "s3.seaweedfs.adm.adaltas.cloud"
   AWS_ENDPOINT_URL: "https://s3.seaweedfs.adm.adaltas.cloud"
   AWS_DEFAULT_REGION: "us-east-1"

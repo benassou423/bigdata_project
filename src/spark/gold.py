@@ -4,6 +4,7 @@
   gold/routes_2025                      national routes of 2025 ranked from least to most punctual
   gold/departure_stations_2025          national departure stations of 2025 with their passenger counts
   gold/traffic_delay_correlation_2025   Pearson and Spearman correlation between traffic and pct_late, with a t-test
+                                        (t_critical_5pct: two-sided 5% Student t value for n - 2 degrees of freedom)
 
 Definitions: a late train is one counted in nb_train_retard_arrivee (late arrival) in the SNCF file;
 pct_late = 100 * late arrivals / operated trains, operated = scheduled - cancelled.
@@ -11,10 +12,65 @@ pct_late = 100 * late arrivals / operated trains, operated = scheduled - cancell
 Run: src/run_pipeline.sh gold (Kubernetes Job), or spark-submit --master local[2] src/spark/gold.py
 """
 
+import math
+import os
+
 from common import get_spark, path
 
-MIN_TRAINS = 500  # a route or a station needs 500 operated trains in 2025 (about 1.4 per day) to be ranked: below, pct_late is too noisy
-T_CRITICAL_5PCT = 2.01  # two-sided 5% threshold of Student's t for about 47 degrees of freedom (n = 49 stations in 2025), so a constant is enough
+# A route or a station needs this many operated trains in 2025 (500 = about 1.4 per day) to be ranked: below, pct_late is too noisy.
+# Single source: MIN_TRAINS in src/env.sh (ConfigMap project-config in the Jobs), the DuckDB scripts get the same value.
+MIN_TRAINS = int(os.environ.get("MIN_TRAINS", "500"))
+
+
+def _beta_cf(a, b, x):
+    """Continued fraction of the incomplete beta function (modified Lentz, Numerical Recipes betacf)."""
+    tiny = 1e-300
+    qab, qap, qam = a + b, a + 1, a - 1
+    c, d = 1.0, 1 - qab * x / qap
+    d = 1 / (d if abs(d) > tiny else tiny)
+    h = d
+    for m in range(1, 500):
+        for aa in (m * (b - m) * x / ((qam + 2 * m) * (a + 2 * m)), -(a + m) * (qab + m) * x / ((a + 2 * m) * (qap + 2 * m))):
+            d = 1 + aa * d
+            d = 1 / (d if abs(d) > tiny else tiny)
+            c = 1 + aa / c
+            c = c if abs(c) > tiny else tiny
+            h *= d * c
+        if abs(d * c - 1) < 1e-14:
+            break
+    return h
+
+
+def _beta_inc(a, b, x):
+    """Regularized incomplete beta function I_x(a, b)."""
+    front = math.exp(math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b) + a * math.log(x) + b * math.log1p(-x))
+    if x < (a + 1) / (a + b + 2):
+        return front * _beta_cf(a, b, x) / a
+    return 1 - front * _beta_cf(b, a, 1 - x) / b
+
+
+def _t_critical_bisection(df):
+    """Two-sided 5% critical value of Student's t: P(|T| > t) = I_x(df/2, 1/2) with x = df / (df + t^2), decreasing in t."""
+    low, high = 0.0, 1000.0
+    for _ in range(200):
+        mid = (low + high) / 2
+        if _beta_inc(df / 2, 0.5, df / (df + mid * mid)) > 0.05:
+            low = mid
+        else:
+            high = mid
+    return (low + high) / 2
+
+
+def t_critical_5pct(df):
+    """scipy when the image has it, else the pure Python bisection above; both are checked at df = 47 (2.0117)."""
+    try:
+        from scipy.stats import t as student_t
+
+        value = float(student_t.ppf(0.975, df))
+    except ImportError:
+        value = _t_critical_bisection(df)
+    assert abs(_t_critical_bisection(47) - 2.0117) < 0.0005, "t critical value self-check failed"
+    return round(value, 4)
 
 
 def save(df, name):
@@ -117,8 +173,15 @@ def main():
     save(stations, "departure_stations_2025")
 
     # Stations with at least MIN_TRAINS operated trains and a known traffic. Spearman = Pearson on ranks; tied values
-    # get the average of their ranks. t = r * sqrt((n - 2) / (1 - r^2)) tests r = 0; |t| above T_CRITICAL_5PCT means
-    # significant at 5%. Only the displayed columns are rounded.
+    # get the average of their ranks. t = r * sqrt((n - 2) / (1 - r^2)) tests r = 0; |t| above the critical value of
+    # Student's t for n - 2 degrees of freedom (stored in t_critical_5pct) means significant at 5%.
+    # Only the displayed columns are rounded.
+    n_stations = spark.sql(f"""
+        SELECT COUNT(*) FROM station_stats
+        WHERE match_method <> 'unmatched' AND total_voyageurs_2025 IS NOT NULL AND trains_operated >= {MIN_TRAINS}
+    """).first()[0]
+    t_critical = t_critical_5pct(n_stations - 2)
+    print(f"n = {n_stations} stations, t critical (two-sided 5%, {n_stations - 2} degrees of freedom) = {t_critical}")
     correlation = spark.sql(f"""
         WITH matched AS (
             SELECT total_voyageurs_2025 AS traffic, pct_late
@@ -142,10 +205,11 @@ def main():
         )
         SELECT n AS n_stations,
                ROUND(pearson, 3) AS pearson, ROUND(t_pearson, 2) AS t_pearson,
-               ABS(t_pearson) > {T_CRITICAL_5PCT} AS significant_5pct_pearson,
+               ABS(t_pearson) > {t_critical} AS significant_5pct_pearson,
                ROUND(spearman, 3) AS spearman, ROUND(t_spearman, 2) AS t_spearman,
-               ABS(t_spearman) > {T_CRITICAL_5PCT} AS significant_5pct_spearman,
-               ROUND(pearson_log_traffic, 3) AS pearson_log_traffic
+               ABS(t_spearman) > {t_critical} AS significant_5pct_spearman,
+               ROUND(pearson_log_traffic, 3) AS pearson_log_traffic,
+               CAST({t_critical} AS DOUBLE) AS t_critical_5pct
         FROM tests
     """)
     save(correlation, "traffic_delay_correlation_2025")

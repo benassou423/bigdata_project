@@ -20,7 +20,7 @@ def path(*parts):
     return "/".join([BASE, *parts])
 
 
-def get_spark(app_name):
+def get_spark(app_name, extra_conf=None):
     builder = (
         SparkSession.builder.appName(app_name)
         .master(os.environ.get("SPARK_MASTER", "local[2]"))
@@ -40,6 +40,8 @@ def get_spark(app_name):
             .config("spark.hadoop.fs.s3a.path.style.access", "true")
             .config("spark.hadoop.fs.s3a.impl", "org.apache.hadoop.fs.s3a.S3AFileSystem")
         )
+    for key, value in (extra_conf or {}).items():  # e.g. the Iceberg catalog of iceberg_gold.py
+        builder = builder.config(key, value)
     spark = builder.getOrCreate()
     spark.sparkContext.setLogLevel("WARN")
     return spark

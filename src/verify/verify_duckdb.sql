@@ -5,7 +5,7 @@
 -- then compare with the Spark Parquet files. One line "CHECK <name>: OK (<n> rows compared)" per check, then
 -- "VERIFICATION OK" only if every check passes. Spark rounds pct_late, pct_cancelled and cause shares to 2 decimals,
 -- hence the tolerance of 0.01 point; correlations are rounded to 3 decimals (tolerance 0.001).
--- Variables set by run_verify.sh: base (e.g. s3://my-bucket/project) and mapping (path of station_mapping_manual.csv,
+-- Variables set by run_verify.sh: base (e.g. s3://my-bucket/project), min_trains (MIN_TRAINS of src/env.sh, 500 by default) and mapping (path of station_mapping_manual.csv,
 -- configuration shared with Spark; the name matching itself is done again here).
 -- S3 access: the temporary secret created by run_verify.sh before this file.
 
@@ -99,14 +99,14 @@ WHERE d.year IS NULL OR s.year IS NULL
    OR differs(d.cause_station_management, s.cause_station_management, 0.01)
    OR differs(d.cause_passenger_handling, s.cause_passenger_handling, 0.01);
 
--- 4. National routes of 2025 with at least 500 operated trains: all of them, rank and pct_late
+-- 4. National routes of 2025 with at least min_trains operated trains: all of them, rank and pct_late
 CREATE OR REPLACE TEMP TABLE duck_routes AS
 SELECT rank() OVER (ORDER BY pct_late DESC) AS rank, route, trains_operated, pct_late
 FROM (
     SELECT departure_station || ' - ' || arrival_station AS route,
            sum(operated) AS trains_operated, 100.0 * sum(late) / sum(operated) AS pct_late
     FROM clean WHERE year = 2025 AND service = 'National'
-    GROUP BY route HAVING sum(operated) >= 500);
+    GROUP BY route HAVING sum(operated) >= getvariable('min_trains'));
 
 CREATE OR REPLACE TEMP TABLE diff_routes AS
 SELECT coalesce(d.route, s.route) AS key,
@@ -187,12 +187,14 @@ UNION ALL
 SELECT frequentation_station, 'frequentation_station is not in the attendance file' FROM manual_map
 WHERE frequentation_station NOT IN (SELECT name FROM attendance);
 
--- 7. Correlation between traffic and pct_late over the stations with >= 500 operated trains and a known traffic.
+-- 7. Correlation between traffic and pct_late over the stations with >= min_trains operated trains and a known traffic.
+-- The critical t value is the one stored by gold (t_critical_5pct, Student t for n - 2 degrees of freedom): it must lie in [1.96, 2.2]
+-- (1.96 = normal limit, 2.2 = 11 degrees of freedom), and the significance flags are compared with it.
 -- Average rank of a value = (number of smaller values) + (number of equal values + 1) / 2.
 CREATE OR REPLACE TEMP TABLE points AS
 SELECT t.total_voyageurs_2025 AS traffic, s.pct_late
 FROM duck_stations s JOIN duck_traffic t ON t.departure_station = s.departure_station
-WHERE t.match_method <> 'unmatched' AND t.total_voyageurs_2025 IS NOT NULL AND s.trains_operated >= 500;
+WHERE t.match_method <> 'unmatched' AND t.total_voyageurs_2025 IS NOT NULL AND s.trains_operated >= getvariable('min_trains');
 
 CREATE OR REPLACE TEMP TABLE duck_corr AS
 WITH ranked AS (
@@ -216,8 +218,9 @@ FROM duck_corr d, read_parquet(getvariable('base') || '/gold/traffic_delay_corre
 WHERE d.n <> s.n_stations
    OR differs(d.pearson, s.pearson, 0.001) OR differs(d.spearman, s.spearman, 0.001)
    OR differs(d.t_pearson, s.t_pearson, 0.01) OR differs(d.t_spearman, s.t_spearman, 0.01)
-   OR (abs(d.t_pearson) > 2.01) <> s.significant_5pct_pearson
-   OR (abs(d.t_spearman) > 2.01) <> s.significant_5pct_spearman;
+   OR coalesce(NOT (s.t_critical_5pct BETWEEN 1.96 AND 2.2), true)
+   OR (abs(d.t_pearson) > s.t_critical_5pct) <> s.significant_5pct_pearson
+   OR (abs(d.t_spearman) > s.t_critical_5pct) <> s.significant_5pct_spearman;
 
 -- 8. Row counts of silver and quarantine against the rules re-implemented above
 CREATE OR REPLACE TEMP TABLE diff_counts AS

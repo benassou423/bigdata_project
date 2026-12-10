@@ -27,6 +27,7 @@ if [ "$snapshot" = OK ]; then echo "SNAPSHOT OK"; else echo "SNAPSHOT $snapshot"
 status=0
 out="$({ duckdb_secret_sql
          echo "SET VARIABLE base = '$BASE';"
+         echo "SET VARIABLE min_trains = $MIN_TRAINS;"
          echo "SET VARIABLE mapping = '$PWD/src/config/station_mapping_manual.csv';"
          cat src/verify/verify_duckdb.sql; } | duckdb -init /dev/null -bail -list 2>&1)" || status=$?
 echo "$out"

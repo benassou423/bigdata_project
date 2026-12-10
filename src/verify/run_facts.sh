@@ -19,5 +19,6 @@ fi
 
 { echo "$secret"
   echo "SET VARIABLE regularite = '$regularite';"
+  echo "SET VARIABLE min_trains = $MIN_TRAINS;"
   echo "SET VARIABLE mapping = '$PWD/src/config/station_mapping_manual.csv';"
   cat src/verify/report_facts.sql; } | duckdb -init /dev/null -bail -list -noheader
