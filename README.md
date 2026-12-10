@@ -4,7 +4,7 @@
 GARLOT Matisse, ASSOULINE Benjamin (group gr03, team 6).
 
 ## Prerequisites
-Onyxia `vscode-pyspark` (`kubectl`, `aws`, `duckdb`, `git`), a free 2 CPU / 2000Mi Job slot, exported S3 credentials (bucket: `S3_BUCKET`, else `LAB_BUCKET_NAME`, else the namespace).
+Onyxia `vscode-pyspark` launched with the Kubernetes role `admin` (the scripts `kubectl create` a Secret, a ConfigMap and Jobs; tools `kubectl`, `aws`, `duckdb`, `git`), a free 2 CPU / 2000Mi Job slot, exported S3 credentials (bucket: `S3_BUCKET`, else `LAB_BUCKET_NAME`, else the namespace).
 
 ## Dataset
 SNCF open data (Open Database License): [Régularité mensuelle TGV par liaisons](https://ressources.data.sncf.com/explore/dataset/regularite-mensuelle-tgv-aqst/) (2,909,048 B, 12,907 rows) and [Fréquentation en gares](https://ressources.data.sncf.com/explore/dataset/frequentation-gares/) (214,414 B, 2,998 stations). Downloaded 2026-12-08, 3.12 MB in total (`data/snapshot/`).
@@ -24,10 +24,13 @@ git clone https://github.com/benassou423/bigdata_project.git && cd bigdata_proje
 # paste the "S3 Profile Detail" script of Onyxia, then export its credentials:
 eval "$(aws configure export-credentials --profile default --format env)"
 ./src/run_pipeline.sh snapshot silver gold verify   # pinned files: reproduces the report exactly
-# live download instead (figures may differ; the Job checks the pinned sha256 only if these are set):
-# EXPECTED_SHA256_REGULARITE=ea35772466b6c14a601bd9618ade2fd62af6620b4a91ece529ef65ccf8e5a559 EXPECTED_SHA256_FREQUENTATION=a5a18708a9a93f1b0ead9cc969368dd9e13b7b143855b909ac8086cf1cce0347 ./src/run_pipeline.sh ingest silver gold verify
+# live download instead (figures may differ): export the pinned sha256 to make the ingest Job check them
+# (values in k8s/job-ingest-bronze.yaml; without them the Job only checks size bounds)
+# export EXPECTED_SHA256_REGULARITE=ea35772466b6c14a601bd9618ade2fd62af6620b4a91ece529ef65ccf8e5a559
+# export EXPECTED_SHA256_FREQUENTATION=a5a18708a9a93f1b0ead9cc969368dd9e13b7b143855b909ac8086cf1cce0347
+# ./src/run_pipeline.sh ingest silver gold verify
 ./src/run_pipeline.sh facts sensitivity iceberg scale bench   # optional extras
 ```
-- Prefix a rerun with `LOG_DIR=evidence/reproduction` to keep the committed `evidence/logs/`.
+- To keep the committed `evidence/logs/` on a rerun, prefix the command with `LOG_DIR=evidence/reproduction` (e.g. `LOG_DIR=evidence/reproduction ./src/run_pipeline.sh snapshot silver gold verify`).
 - Success: `verify` prints `SNAPSHOT OK` and `VERIFICATION OK`; logs go to `LOG_DIR` (default `evidence/logs/`).
 - Restart: rerun the failed step (`./src/run_pipeline.sh gold verify`); on `ExpiredToken`, repaste the S3 profile.

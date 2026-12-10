@@ -1,3 +1,10 @@
+# Essentials
+
+- Bucket `user-b-assouline-ece`, prefix `project/` (bronze, quarantine, silver, gold, iceberg); `bench/` and `scale_x*/` at the bucket root.
+- Steps, in order: `snapshot` (or `ingest`), `silver`, `gold`, `verify`; extras `facts sensitivity iceberg scale bench`. One log per step in `evidence/logs/`.
+- Success markers: `SNAPSHOT OK` and `VERIFICATION OK` (7 CHECK lines) from `verify`; Jobs `Complete 1/1`.
+- Quota: 2 CPU / 2000Mi per Job, 4 CPU / 4Gi and 8 pods in total; a finished Job still counts until deleted.
+
 # Map of the code
 
 ```
@@ -65,7 +72,7 @@ data/
 | `iceberg`  gold as Iceberg tables + DuckDB read | `evidence/logs/09_iceberg.log` | no |
 | `scale`    1x, 10x and 100x data volume test | `evidence/logs/10_scale.log` | no |
 
-`evidence/logs/06_alternatives.log` holds measurements taken by hand (no script) for the alternatives table of the report.
+`evidence/logs/06_alternatives.log` is a hand-assembled record of measurements taken on 2026-12-08 (not a scripted step) for the alternatives table of the report; the commands below repeat them.
 Its small-files row now comes from log 05: `bench` runs `src/bench/bench_small_files.sh` (silver with and without
 `repartition("year")` on `bench/`, objects, bytes and times of each, two `small files:` lines). Commands behind the other sections
 of the hand-made log, to repeat them in a terminal of the service (reconstructed from the log, not a script):
@@ -200,7 +207,8 @@ their trains, so a station with fewer than 500 trains at 1x passes the 500-train
 - Quota: it counts finished pods too (`count/pods`). `Pending` Job: `kubectl get events`; `kubectl delete job <name>`
   frees a slot. Expired S3 credentials (`InvalidAccessKeyId` / `ExpiredToken`): paste the S3 profile again.
 - Provenance: logs 01_snapshot, 02-05 and 07-10 and screenshots 02-11 come from one run at commit bb54c6d, 2026-12-10, 19:03-19:35 UTC, in the order bench, snapshot, silver, gold, verify, sensitivity, iceberg, scale, facts. Screenshot 01 and log 01_ingest are the live ingest Job of 2026-12-08 (commit 5a93f6c), same sha256.
-- `evidence/logs/06_alternatives.log` was assembled by hand from runs of 2026-12-08 at older commits (45a2618, 4b62b75).
+- `evidence/logs/06_alternatives.log` was assembled by hand from runs of 2026-12-08 at older commits (45a2618, 4b62b75); its pod memory figure (1,006,346,240 B used by code-server in the 2000Mi VS Code pod) is the basis of the DuckDB limit stated in the report (x100 is the practical limit in that pod).
+- The service must be launched with the Kubernetes role `admin`: the scripts `kubectl create` the Secret, the ConfigMap and the Jobs.
 - Download time: the bronze manifest used by the final run says `downloaded_at_utc 2026-12-08T14:12:39Z` (first download,
   hard-coded in `ingest_snapshot.sh`, which also writes `source` (short commit) and `uploaded_at_utc`; `run_verify.sh` prints the three on one line); the ingest Job of log 01 downloaded the same bytes again at
   17:32:12 UTC (same sha256). `data/snapshot/` contains the two CSV files only, no manifest file.
