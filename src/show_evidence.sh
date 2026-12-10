@@ -4,7 +4,7 @@
 # Usage: ./src/show_evidence.sh NN     (run it in the terminal of the Onyxia service, S3 credentials exported)
 #   01 ingest Job            02 raw data in S3          03 Spark Job silver     04 Spark Job gold
 #   05 processed data in S3  06 DuckDB verification (run live)     07 Kubernetes + quota   08 benchmarks
-#   09 route threshold sensitivity (run live, about 10 s)
+#   09 route threshold sensitivity (run live, about 10 s)     10 Iceberg tables + DuckDB read     11 x100 scale test
 # 01, 03 and 04 read the Job logs of the cluster (Jobs are deleted 1 h after the end), else evidence/logs/.
 set -euo pipefail
 
@@ -85,7 +85,15 @@ screen_09() {
   src/verify/run_sensitivity.sh 2>&1 | short
 }
 
-nn="${1:?usage: src/show_evidence.sh NN (01..09)}"
-declare -F "screen_$nn" >/dev/null || { echo "unknown screen: $nn (choose 01..09)"; exit 2; }
+screen_10() {
+  pick '^=== step|^=== lake|^rows:|^parquet dir|^iceberg (data|metadata)|^time travel|^ICEBERG|^---|^source|^(iceberg|parquet)\||OK|SKIPPED|SPARK_SUBMIT' "$LOGS/09_iceberg.log" | short
+}
+
+screen_11() {
+  pick '^=== |^input rows|rows read|^SCALE|^1x equals|^SPARK_SUBMIT|^job total|^spark-scale|^OOMKilled|^kubectl top|^DUCKDB|^duckdb on|Total Size|^deleted' "$LOGS/10_scale.log" | short
+}
+
+nn="${1:?usage: src/show_evidence.sh NN (01..11)}"
+declare -F "screen_$nn" >/dev/null || { echo "unknown screen: $nn (choose 01..11)"; exit 2; }
 echo "Onyxia namespace: ${KUBERNETES_NAMESPACE:?not set} | captured $(date -u '+%Y-%m-%d %H:%M:%S UTC') | commit $(git rev-parse --short HEAD)"
 "screen_$nn"
