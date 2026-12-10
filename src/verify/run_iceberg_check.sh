@@ -3,6 +3,7 @@
 # iceberg_scan on the table directory, which it resolves through metadata/version-hint.text) must give the same row count and checksum as the Parquet gold table.
 # Prints SKIPPED, and exits 0, if the extension cannot be installed (no internet to extensions.duckdb.org): the step
 # must not fail for that. A mismatch, or any other error, fails.
+# After the rollback of iceberg_gold.py the hint points to a metadata file whose current snapshot is v1 again: rows and checksum equal the Parquet table.
 # allow_moved_paths: Spark recorded s3a://... paths in the metadata; DuckDB resolves the files from the table directory
 # (passing a *.metadata.json file instead makes it build .../vN.metadata.json/metadata/..., which does not exist).
 set -euo pipefail
