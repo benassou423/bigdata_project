@@ -98,7 +98,7 @@ screen_08() {
   # lines of the benchmark loops (formats, 3 runs Spark against DuckDB, medians): printed by scripts, only in the log
   pick '^=== step|^bronze CSV|^silver Parquet|^Parquet is|^run [0-9]|^median|^small files' "$LOGS/05_bench.log" | short
   # the schema benchmark is a Job: live while it exists
-  if logs="$(kubectl logs job/spark-bench-schema 2>/dev/null)"; then
+  if logs="$(kubectl logs job/spark-bench-schema 2>/dev/null)" && grep -q "^commit " <<< "$logs"; then
     kubectl get job spark-bench-schema | short
   else
     echo "(Job spark-bench-schema no longer on the cluster (TTL 1 h or deleted for the pod quota): lines below from $LOGS/05_bench.log)"
@@ -114,7 +114,7 @@ screen_09() {
 
 screen_10() {
   local logs
-  if logs="$(kubectl logs job/spark-iceberg 2>/dev/null)"; then
+  if logs="$(kubectl logs job/spark-iceberg 2>/dev/null)" && grep -q "^commit " <<< "$logs"; then
     kubectl get job spark-iceberg | short
     # the DuckDB read comes after the Job (run_iceberg_check.sh): only in the log
     logs+=$'\n'"$(sed -n '/^--- DuckDB/,$p' "$LOGS/09_iceberg.log")"
@@ -130,7 +130,7 @@ screen_11() {
   # the Jobs of the scale step, live while they exist (1 h; run_scale.sh deletes the Jobs of x1 and x10 for the pod quota, keeps those of x100): status, then the key lines of each log
   kubectl get job 2>/dev/null | pick '^NAME|^spark-scale' | short || true
   for j in spark-scale-silver-x1 spark-scale-gold-x1 spark-scale-silver-x10 spark-scale-gold-x10 spark-scale-silver-x100 spark-scale-gold-x100; do
-    if logs="$(kubectl logs "job/$j" 2>/dev/null)"; then
+    if logs="$(kubectl logs "job/$j" 2>/dev/null)" && grep -q "^commit " <<< "$logs"; then
       live=1
       pick "$keys" <<< "$logs" | sed -E "s/ of the official top 10 stay in the top 10;/ of the top 10 kept;/; s/^/${j#spark-scale-}: /" | fit
     fi
