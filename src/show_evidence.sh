@@ -21,7 +21,10 @@ pick() { grep -E "$@" || true; }          # grep -E that does not fail when noth
 # long object hashes: part-00000-<uuid>-c000... -> part-00000-...-c000...
 trim_hash() { sed -E 's/(part-[0-9]+)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/\1-.../'; }
 # job_logs JOB LOGFILE: logs of the Job, or the same lines kept in evidence/logs/ once the Job is gone
-job_logs() { kubectl logs "job/$1" 2>/dev/null || sed -n '/^image id/,$p' "$LOGS/$2"; }
+job_logs() {  # the cluster may have lost the container logs (empty output, exit 0): then use the copy in evidence/logs/
+  local out; out="$(kubectl logs "job/$1" 2>/dev/null || true)"
+  if [ -n "$out" ]; then printf '%s\n' "$out"; else sed -n '/^image id/,$p' "$LOGS/$2"; fi
+}
 
 screen_01() {
   kubectl get job ingest-bronze 2>/dev/null || echo "(Job no longer on the cluster (TTL 1 h or deleted for the pod quota): lines below from $LOGS/01_ingest.log)"
