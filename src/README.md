@@ -4,7 +4,7 @@
 src/
   env.sh                      bucket, S3 prefix and endpoint, MIN_TRAINS (500), DuckDB temporary S3 secret (sourced by every script)
   jobs.sh                     Kubernetes helpers: secret + ConfigMap, run/wait a Job, push check (src/ and k8s/ committed and pushed), spark_step (optional SPARK_PACKAGES)
-  run_pipeline.sh             runs the steps below and keeps one log per step in evidence/logs/
+  run_pipeline.sh             runs the steps below and keeps one log per step in evidence/logs/ (LOG_DIR to change the folder)
   show_evidence.sh NN         prints evidence screen 01..11 (banner: namespace, UTC time, commit) for the screenshots
   ingest_snapshot.sh          uploads data/snapshot/ to bronze with a manifest (source commit, downloaded_at_utc, uploaded_at_utc; step snapshot)
   spark/
@@ -12,24 +12,29 @@ src/
     silver.py                 bronze CSV -> typed Parquet, quarantine, data quality summary, station matching
                               (SILVER_FILE_LAYOUT=plain|per_year, default per_year: with or without repartition("year"), used by bench_small_files.sh)
     gold.py                   silver -> 4 analytical tables (Spark SQL) and the traffic/delay correlation (t critical value computed from n - 2),
-                              with station passengers and with the TGV trains_operated of the station (columns *_trains);
+                              with station passengers and with the TGV trains_operated of the station (columns *_trains), each against pct_late and
+                              against the uniform pct_late_over_15 of the station (columns *_over15); departure_stations_2025 has late_over_15;
                               routes_2025 also ranks the routes on trains > 15 min late (rank_over_15) and prints the comparison with rank
     iceberg_gold.py           gold Parquet -> 4 Iceberg tables (Hadoop catalog 'lake', namespace gold): v1 write, v2 DELETE, time travel to v1, v3 rollback to v1
   verify/
     run_verify.sh             snapshot sha256 check (prints the manifest source and times on one line) + DuckDB verification, exits 1 if either fails
+                              (env: PROJECT_BASE_S3, SKIP_SNAPSHOT=1, DUCKDB_PEAK_FILE, DUCKDB_THREADS, DUCKDB_MEMORY_LIMIT: used by the scale step)
     verify_duckdb.sql         recomputes the gold figures from the raw CSV and compares them with Spark
     run_facts.sh              runs report_facts.sql (FACTS_LOCAL_DIR=data/snapshot to read local files, no S3)
     report_facts.sql          "FACT name = value" for the report figures that no other log shows
+                              (incl. the raw rows with late_over_60 > late_over_30: 354, negative late_over_30: 43, both in 2025-01..03, two examples, and per year
+                              the International rows whose late arrivals equal late_over_15)
     run_sensitivity.sh        runs route_threshold_sensitivity.sql (step sensitivity), exits 1 if the ranking differs from gold
     route_threshold_sensitivity.sql  ranking and coverage at 500 / 1,000 / 3,000 trains, check against gold/routes_2025
     run_iceberg_check.sh      DuckDB (iceberg extension) reads an Iceberg table, same rows and checksum as the Parquet table
   scale/
-    run_scale.sh              scale test x10 and x100 (step scale): scaled bronze, real silver and gold Jobs (timed, peak memory, OOMKilled), DuckDB checks, clean-up
-    scale_csv.py              the bronze CSV replicated N times, ' #k' on the arrival station of copy k (distinct dedup keys)
+    run_scale.sh              scale test x1, x10 and x100 (step scale): scaled bronze, real silver and gold Jobs (timed, peak memory, OOMKilled), DuckDB checks
+                              (gold against project, yearly table, full verification with peak memory), clean-up
+    scale_csv.py              the bronze CSV replicated N times (N = 1: a plain copy), ' #k' on the arrival station of copy k (distinct dedup keys)
     scale_checks.sql          gold of scale_xN against gold of project: totals N x, N x 104 routes, silver rows N x, correlation
     scale_duckdb.sql          DuckDB recomputes the yearly table from the raw xN CSV (timed), compared with the Spark gold table
   bench/
-    bench_formats.sh          CSV against Parquet size
+    bench_formats.sh          CSV against Parquet size (only .csv / .parquet keys counted, number of files printed)
     bench_engines.sh          Spark silver+gold against DuckDB (yearly table, and full verification), median of 3, in s3://<bucket>/bench
     bench_schema.py           inferSchema against explicit schema (Spark Job)
     bench_small_files.sh      silver with SILVER_FILE_LAYOUT=plain then per_year (Jobs spark-silver-plain / spark-silver-peryear, deleted after use): objects, bytes, times
@@ -40,6 +45,7 @@ k8s/
   configmap-project.yaml      bucket, endpoint, source URLs, optional pinned sha256
   job-ingest-bronze.yaml      Job: download, checks, upload to bronze, manifest
   job-spark.yaml              Job template for the Spark steps: silver, gold, bench-schema, iceberg, scale-silver-xN, scale-gold-xN (clones the pushed commit)
+  (configmap-project.yaml: placeholders __S3_BUCKET__, __S3_PREFIX__, __AWS_S3_ENDPOINT__ (also in AWS_ENDPOINT_URL)... filled by apply_config)
 data/
   snapshot/                   the two raw files of the report (sha256 in k8s/job-ingest-bronze.yaml)
 ```
@@ -55,7 +61,7 @@ data/
 | `facts`    figures of the report      | `evidence/logs/07_facts.log`    | no |
 | `sensitivity` route ranking at 3 thresholds | `evidence/logs/08_sensitivity.log` | no |
 | `iceberg`  gold as Iceberg tables + DuckDB read | `evidence/logs/09_iceberg.log` | no |
-| `scale`    10x and 100x data volume test | `evidence/logs/10_scale.log` | no |
+| `scale`    1x, 10x and 100x data volume test | `evidence/logs/10_scale.log` | no |
 
 `evidence/logs/06_alternatives.log` holds measurements taken by hand (no script) for the alternatives table of the report.
 Its small-files row now comes from log 05: `bench` runs `src/bench/bench_small_files.sh` (silver with and without
@@ -111,8 +117,15 @@ included: columns `pearson`, `spearman`...) and with the TGV-only `trains_operat
 (`pearson_trains`, `t_pearson_trains`, `significant_5pct_pearson_trains`, `spearman_trains`, `t_spearman_trains`,
 `significant_5pct_spearman_trains`), same stations, same t critical value. `gold.py` prints both on two lines (`correlation passengers`,
 `correlation TGV trains`), `verify_duckdb.sql` recomputes all of them (check `traffic_delay_correlation_2025`).
-On the snapshot (49 stations, t critical 2.0117): passengers Pearson -0.178 (t -1.24), Spearman -0.039 (t -0.27);
-TGV trains Pearson -0.178 (t -1.24), Spearman -0.082 (t -0.56); none significant at 5%.
+On the snapshot (49 stations, t critical 2.0117): passengers Pearson -0.1780 (t -1.24), Spearman -0.039 (t -0.27);
+TGV trains Pearson -0.1783 (t -1.24), Spearman -0.082 (t -0.56); none significant at 5%.
+
+The station `pct_late` mixes the 5, 10 and 15-minute AQST thresholds (hubs serve long trips). The same four correlations are
+therefore also computed against `pct_late_over_15` (late_over_15 summed per departure station like the late arrivals, columns
+`pearson_over15`, `t_pearson_over15`, `spearman_over15`..., `pearson_trains_over15`...; `gold.py` prints them on two more lines
+`correlation ..., late>15`, Pearson with 4 decimals, and `show_evidence.sh 04` shows them): passengers Pearson -0.1558
+(t -1.08), Spearman 0.029 (t 0.20); TGV trains Pearson -0.0985 (t -0.68), Spearman -0.010 (t -0.07); none significant either.
+`departure_stations_2025` has `late_over_15` and `pct_late_over_15`, compared by `verify_duckdb.sql`.
 `verify_duckdb.sql` also compares, from the raw file, `routes_2025.avg_delay_late_trains_min` and the yearly
 `late_over_15`, `late_over_30`, `late_over_60` and `complete_year`.
 
@@ -146,17 +159,25 @@ On the snapshot: 6 of 10 stay, Spearman 0.684 over 104 routes.
 
 ## Scale step
 
-`scale` (about 15 to 30 minutes, needs `silver gold` of the current commit first) runs the real
-silver and gold Jobs at x10 and x100 on `s3://<bucket>/scale_x10/` and `scale_x100/` (bucket root,
-`S3_PREFIX=scale_xN` in the ConfigMap, restored to `project` at the end). Copy k of the 12,907 rows
+`scale` (about 20 to 35 minutes, needs `silver gold` of the current commit first) runs the real
+silver and gold Jobs at x1, x10 and x100 on `s3://<bucket>/scale_x1/`, `scale_x10/` and `scale_x100/` (bucket root,
+`S3_PREFIX=scale_xN` in the ConfigMap, restored to `project` at the end). x1 is the project bronze copied through the same
+`scale_csv.py` with N=1, so that the 1x row (time, peak memory, DuckDB) is measured like the others. Copy k of the 12,907 rows
 gets ` #k` on the arrival station (k >= 1): silver deduplicates on (month, service, departure,
 arrival) and only matches departure stations with the attendance file, so every row survives and
 `routes_2025` has N x 104 routes. Per scale it prints the Job times (`SPARK_SUBMIT_SECONDS` and total),
 the peak of `kubectl top pod` (sampled every 5 s) and whether the pod was OOMKilled, then DuckDB checks
-the gold tables against `project/` (totals exactly N times) and recomputes the yearly table from the
-raw file (timed). Bronze, silver and quarantine of the copies are deleted, gold stays. If a Job fails
-(for example silver at x100 out of memory) the step prints the x10 results and the reason, cleans up
-and exits 1; `SCALE_JOB_TIMEOUT` (seconds, default 3600) is the wait per Job.
+the gold tables against `project/` (totals exactly N times), recomputes the yearly table from the
+raw file (timed, `duckdb s`) and runs the FULL verification of the project on the gold of that scale:
+`run_verify.sh` with `PROJECT_BASE_S3=s3://<bucket>/scale_xN`, `SKIP_SNAPSHOT=1` (no manifest in a scaled copy), 2 threads and a
+700 MB limit. All seven CHECKs recompute from the raw xN file and compare with `scale_xN/gold`, so none assumes 1x (the
+correlation at x10 and x100 has 50 stations instead of 49: both sides apply the 500-train threshold to N x trains). Its wall time and the
+peak resident memory of the DuckDB process (python3 `resource`, `RUSAGE_CHILDREN`, same unit on macOS and Linux after conversion)
+are the summary columns `duckdb full s` and `duckdb peak MiB`. The `silver s` and `gold s` columns read `SPARK_SUBMIT_SECONDS/job total`.
+The Jobs of x1 and x10 are deleted before the next scale (the quota counts finished pods), those of x100 stay for the screenshot.
+Bronze, silver and quarantine of the copies are deleted, gold stays. If a Job fails
+(for example silver at x100 out of memory) the step prints the results measured so far and the reason, cleans
+up and exits 1; `SCALE_JOB_TIMEOUT` (seconds, default 3600) is the wait per Job.
 At x10 and x100 the correlation is not identical to 1x: the stations keep their traffic but N times
 their trains, so a station with fewer than 500 trains at 1x passes the 500-train threshold (n 49 -> 50 on the snapshot).
 `scale_checks.sql` recomputes the expected value with that rule and compares it with the gold Job.
@@ -171,8 +192,8 @@ their trains, so a station with fewer than 500 trains at 1x passes the 500-train
   months: pin the files with `EXPECTED_SHA256_REGULARITE` / `EXPECTED_SHA256_FREQUENTATION` (values in
   `k8s/job-ingest-bronze.yaml`).
 - `iceberg`: Spark Job writing the 4 gold tables as Iceberg tables (jar from Maven Central), then DuckDB reads one with
-  `iceberg_scan`. `scale`: x10 and x100 tests (real silver and gold Jobs and DuckDB checks, scaled inputs deleted
-  afterwards, gold of `scale_x10/` and `scale_x100/` kept). `bench` works in `bench/` (bucket root), never in the
+  `iceberg_scan`. `scale`: x1, x10 and x100 tests (real silver and gold Jobs and DuckDB checks, scaled inputs deleted
+  afterwards, gold of `scale_x1/`, `scale_x10/` and `scale_x100/` kept). `bench` works in `bench/` (bucket root), never in the
   verified tables.
 - Quota: it counts finished pods too (`count/pods`). `Pending` Job: `kubectl get events`; `kubectl delete job <name>`
   frees a slot. Expired S3 credentials (`InvalidAccessKeyId` / `ExpiredToken`): paste the S3 profile again.

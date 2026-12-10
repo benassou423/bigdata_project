@@ -15,7 +15,7 @@ apply_config() {
     --from-literal=AWS_SECRET_ACCESS_KEY="${AWS_SECRET_ACCESS_KEY:?not set}" \
     --from-literal=AWS_SESSION_TOKEN="${AWS_SESSION_TOKEN:-}" \
     --dry-run=client -o yaml | kubectl apply -f -
-  sed -e "s|__S3_BUCKET__|$BUCKET|" -e "s|__S3_PREFIX__|$S3_PREFIX|" -e "s|__MIN_TRAINS__|$MIN_TRAINS|" -e "s|__SILVER_FILE_LAYOUT__|${SILVER_FILE_LAYOUT:-per_year}|" \
+  sed -e "s|__S3_BUCKET__|$BUCKET|" -e "s|__S3_PREFIX__|$S3_PREFIX|" -e "s|__MIN_TRAINS__|$MIN_TRAINS|" -e "s|__AWS_S3_ENDPOINT__|$AWS_S3_ENDPOINT|g" -e "s|__SILVER_FILE_LAYOUT__|${SILVER_FILE_LAYOUT:-per_year}|" \
       -e "s|__EXPECTED_SHA256_REGULARITE__|${EXPECTED_SHA256_REGULARITE:-}|" \
       -e "s|__EXPECTED_SHA256_FREQUENTATION__|${EXPECTED_SHA256_FREQUENTATION:-}|" \
       k8s/configmap-project.yaml | kubectl apply -f -

@@ -10,12 +10,12 @@
 #   sensitivity -> 08_sensitivity.log  DuckDB: route ranking at 500 / 1,000 / 3,000 trains, checked against gold; NOT part of the default steps
 #   iceberg -> 09_iceberg.log  Spark Job: the 4 gold tables as Iceberg tables (course modules 8-10), then DuckDB reads one of them;
 #                             NOT part of the default steps (needs the Iceberg jar from Maven Central)
-#   scale  -> 10_scale.log    scale test x10 and x100: the REAL silver and gold Jobs on a scaled copy of bronze (s3://<bucket>/scale_xN/,
+#   scale  -> 10_scale.log    scale test x1, x10 and x100: the REAL silver and gold Jobs on a scaled copy of bronze (s3://<bucket>/scale_xN/,
 #                             arrival station suffixed ' #k' per copy so that silver keeps every row), timed, peak memory and OOMKilled,
-#                             DuckDB checks of the gold tables (exactly N times the project totals) and a timed recomputation from the raw
-#                             file; a summary table, then bronze, silver and quarantine of the copies are deleted (gold kept). Exits 1 if a
-#                             Job fails (e.g. OOM at x100) after printing the x10 results. Needs silver and gold of the current commit first.
-#                             NOT part of the default steps (uploads about 30 MB then 296 MB, runs 4 Spark Jobs, about 15 to 30 minutes)
+#                             DuckDB checks of the gold tables (exactly N times the project totals), a timed recomputation of the yearly table and the
+#                             full verification (run_verify.sh, timed, peak memory) from the raw file; a summary table, then bronze, silver and quarantine of the copies are deleted (gold kept). Exits 1 if a
+#                             Job fails (e.g. OOM at x100) after printing the earlier results. Needs silver and gold of the current commit first.
+#                             NOT part of the default steps (uploads about 3, 30 then 296 MB, runs 6 Spark Jobs, about 20 to 35 minutes)
 #   snapshot -> 01_snapshot.log  uploads the raw files committed in data/snapshot/ to bronze instead of downloading them
 #                             (use it instead of ingest when the live SNCF export has changed); NOT part of the default steps
 # Usage: ./src/run_pipeline.sh [step ...]      e.g. ./src/run_pipeline.sh silver gold   (default: ingest silver gold verify)
@@ -27,7 +27,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 source src/jobs.sh   # also sets BUCKET (single source of truth) and exports S3_BUCKET, S3_PREFIX, AWS_S3_ENDPOINT
-LOG_DIR=evidence/logs
+LOG_DIR="${LOG_DIR:-evidence/logs}"
 mkdir -p "$LOG_DIR"
 
 step_ingest() {

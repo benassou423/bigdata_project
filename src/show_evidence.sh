@@ -4,8 +4,8 @@
 # Usage: ./src/show_evidence.sh NN     (run it in the terminal of the Onyxia service, S3 credentials exported)
 #   01 ingest Job            02 raw data in S3          03 Spark Job silver     04 Spark Job gold
 #   05 processed data in S3  06 DuckDB verification (run live)     07 Kubernetes + quota   08 benchmarks
-#   09 route threshold sensitivity (run live, about 10 s)     10 Iceberg tables + DuckDB read     11 x10 / x100 scale test
-# 01, 03, 04, 08 (bench-schema Job), 10 (iceberg Job) and 11 (the four spark-scale-* Jobs) read `kubectl get job` and the Job logs of the
+#   09 route threshold sensitivity (run live, about 10 s)     10 Iceberg tables + DuckDB read     11 x1 / x10 / x100 scale test
+# 01, 03, 04, 08 (bench-schema Job), 10 (iceberg Job) and 11 (the spark-scale-* Jobs) read `kubectl get job` and the Job logs of the
 # cluster (Jobs are deleted 1 h after the end), else evidence/logs/. The lines produced outside a Job (DuckDB, benchmark loop) come from the log.
 set -euo pipefail
 
@@ -57,7 +57,8 @@ screen_04() {
     /^=== gold\/routes_2025/ {f = 1} f && /^\|[0-9]+ +\|/ {
       printf "%-5s %-46.46s %8s %6s %7s | %7s %7s %12s\n", t($2), t($3), t($6), t($7), t($8), t($10), t($11), t($12); if (++n == 10) exit}' <<< "$logs" | short
   pick '^uniform 15-min' <<< "$logs" | short
-  # the correlation table is wider than a terminal: gold.py prints the same figures on two lines (passengers, TGV trains)
+  # the correlation table is wider than a terminal: gold.py prints the same figures on four lines (passengers, TGV trains, each against
+  # pct_late and against the uniform 15-minute pct_late_over_15), Pearson with 4 decimals
   pick '^n = |^correlation ' <<< "$logs" | short
   pick 'SPARK_SUBMIT' <<< "$logs"
 }
@@ -123,9 +124,9 @@ screen_10() {
 
 screen_11() {
   local j logs live=0 keys='^SPARK_SUBMIT|^\|silver_rows_written |^uniform 15-min'
-  # the four Jobs of the scale step, live while they exist (1 h): status, then the key lines of each log
+  # the Jobs of the scale step, live while they exist (1 h; run_scale.sh deletes the Jobs of x1 and x10 for the pod quota, keeps those of x100): status, then the key lines of each log
   kubectl get job 2>/dev/null | pick '^NAME|^spark-scale' | short || true
-  for j in spark-scale-silver-x10 spark-scale-gold-x10 spark-scale-silver-x100 spark-scale-gold-x100; do
+  for j in spark-scale-silver-x1 spark-scale-gold-x1 spark-scale-silver-x10 spark-scale-gold-x10 spark-scale-silver-x100 spark-scale-gold-x100; do
     if logs="$(kubectl logs "job/$j" 2>/dev/null)"; then
       live=1
       pick "$keys" <<< "$logs" | sed -E "s/ of the official top 10 stay in the top 10;/ of the top 10 kept;/; s/^/${j#spark-scale-}: /" | fit
@@ -133,7 +134,7 @@ screen_11() {
   done
   # DuckDB, timings, memory, summary and clean-up are printed by run_scale.sh: only in the log (it also holds the Job lines, used if the Jobs are gone)
   [ "$live" = 1 ] || { echo "(Jobs no longer on the cluster (TTL 1 h or deleted for the pod quota): Job lines from $LOGS/10_scale.log)"; pick "$keys" "$LOGS/10_scale.log" | sed -E "s/ of the official top 10 stay in the top 10;/ of the top 10 kept;/" | fit; }
-  pick '^job spark-|^FAILED|^SCALE CHECKS|^SCALE CHECK .*FAILED|^SCALE CORRELATION|^DUCKDB SCALE|^duckdb on|^\| (scale|x10|x100) |^SCALE TEST|^left in|^ +Total Size|^ConfigMap' "$LOGS/10_scale.log" | fit
+  pick '^FAILED|^SCALE CHECKS|^SCALE CHECK .*FAILED|^SCALE CORRELATION|^duckdb on|^duckdb full|^\| (scale|x1|x10|x100) |^SCALE TEST|^left in|^ +Total Size|^ConfigMap' "$LOGS/10_scale.log" | fit
 }
 
 nn="${1:?usage: src/show_evidence.sh NN (01..11)}"
