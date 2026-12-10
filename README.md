@@ -23,7 +23,7 @@ more often late?
 `silver/{regularite_tgv,stations,departure_station_traffic_2025,_dq_summary}/`,
 `gold/{yearly_punctuality,routes_2025,departure_stations_2025,traffic_delay_correlation_2025}/`, the same four
 tables as Iceberg tables in `iceberg/` (Hadoop catalog `lake`). Outside the verified tables: `bench/` (benchmark copy of
-bronze and its outputs, bucket root) and `scale_x100/` (x100 test, big input deleted after the run).
+bronze and its outputs, bucket root) and `scale_x10/`, `scale_x100/` (scale tests: real silver and gold Jobs on a scaled copy of bronze, gold kept, the rest deleted after the run).
 
 **Reproduction** (terminal of the service; code map in `src/README.md`):
 
@@ -33,13 +33,13 @@ git clone https://github.com/benassou423/bigdata_project.git && cd bigdata_proje
 eval "$(aws configure export-credentials --profile default --format env)"
 ./src/run_pipeline.sh snapshot silver gold verify   # exact data of the report (data/snapshot/)
 ./src/run_pipeline.sh                                # or: live download (ingest -> silver -> gold -> verify)
-./src/run_pipeline.sh facts sensitivity iceberg scale bench   # optional: report figures, threshold sensitivity, Iceberg, x100, benchmarks
+./src/run_pipeline.sh facts sensitivity iceberg scale bench   # optional: report figures, threshold sensitivity, Iceberg, x10/x100, benchmarks
 ```
 
 - Steps: `ingest` = Kubernetes Job (download, size and sha256 checks, upload to bronze, manifest); `silver`, `gold` =
   Kubernetes Jobs running `src/spark/*.py` at the current commit (push it first); `verify` = DuckDB recomputes the gold
   figures from the raw CSV and must print `SNAPSHOT OK` and `VERIFICATION OK`. One log per step in `evidence/logs/`.
-- `iceberg` = Spark Job writing the 4 gold tables as Iceberg tables (jar from Maven Central), then DuckDB reads one with `iceberg_scan`; `scale` = x100 test (Spark Job + DuckDB, input deleted afterwards); `bench` works in `bench/`, never in the verified tables.
+- `iceberg` = Spark Job writing the 4 gold tables as Iceberg tables (jar from Maven Central), then DuckDB reads one with `iceberg_scan`; `scale` = x10 and x100 tests (real silver and gold Jobs + DuckDB checks, inputs deleted afterwards); `bench` works in `bench/`, never in the verified tables.
 - `snapshot` uploads `data/snapshot/` to bronze with the same manifest; with `ingest`, the SNCF export may have new months:
   pin it with `EXPECTED_SHA256_REGULARITE` / `EXPECTED_SHA256_FREQUENTATION` (values in `k8s/job-ingest-bronze.yaml`).
 - Restart: every step overwrites its outputs, rerun the failed step alone (`./src/run_pipeline.sh gold verify`).
