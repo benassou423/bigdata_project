@@ -1,18 +1,18 @@
-=== step 01 snapshot | 2026-12-10 17:27:06 UTC | bucket: user-m-garlot-ece | commit: fb0d490
-Completed 2.8 MiB/2.8 MiB (9.3 MiB/s) with 1 file(s) remainingupload: data/snapshot/regularite-mensuelle-tgv-aqst.csv to s3://user-m-garlot-ece/project/bronze/regularite_tgv/regularite-mensuelle-tgv-aqst.csv
+=== step 01 snapshot | 2026-12-10 17:28:30 UTC | bucket: user-m-garlot-ece | commit: 46566b1
+Completed 2.8 MiB/2.8 MiB (9.5 MiB/s) with 1 file(s) remainingupload: data/snapshot/regularite-mensuelle-tgv-aqst.csv to s3://user-m-garlot-ece/project/bronze/regularite_tgv/regularite-mensuelle-tgv-aqst.csv
 Completed 209.4 KiB/209.4 KiB (2.3 MiB/s) with 1 file(s) remainingupload: data/snapshot/frequentation-gares.csv to s3://user-m-garlot-ece/project/bronze/frequentation_gares/frequentation-gares.csv
 {
-  "source": "git data/snapshot at fb0d490",
+  "source": "git data/snapshot at 46566b1",
   "downloaded_at_utc": "2026-12-08T14:12:39Z",
-  "uploaded_at_utc": "2026-12-10T17:27:10Z",
+  "uploaded_at_utc": "2026-12-10T17:28:34Z",
   "files": [
     {"key": "project/bronze/regularite_tgv/regularite-mensuelle-tgv-aqst.csv", "url": "https://ressources.data.sncf.com/api/explore/v2.1/catalog/datasets/regularite-mensuelle-tgv-aqst/exports/csv?delimiter=%3B", "bytes": 2909048, "sha256": "ea35772466b6c14a601bd9618ade2fd62af6620b4a91ece529ef65ccf8e5a559"},
     {"key": "project/bronze/frequentation_gares/frequentation-gares.csv", "url": "https://ressources.data.sncf.com/api/explore/v2.1/catalog/datasets/frequentation-gares/exports/csv?delimiter=%3B", "bytes": 214414, "sha256": "a5a18708a9a93f1b0ead9cc969368dd9e13b7b143855b909ac8086cf1cce0347"}
   ],
   "total_bytes": 3123462
 }
-Completed 784 Bytes/784 Bytes (12.4 KiB/s) with 1 file(s) remainingupload: ../../../../tmp/tmp.lrOUKiyJpr to s3://user-m-garlot-ece/project/bronze/_manifest.json
-2026-12-10 17:27:11        784 project/bronze/_manifest.json
-2026-12-10 17:27:09     214414 project/bronze/frequentation_gares/frequentation-gares.csv
-2026-12-10 17:27:08    2909048 project/bronze/regularite_tgv/regularite-mensuelle-tgv-aqst.csv
-=== step 01 snapshot finished | 2026-12-10 17:27:13 UTC
+Completed 784 Bytes/784 Bytes (11.4 KiB/s) with 1 file(s) remainingupload: ../../../../tmp/tmp.ema2lfFuu6 to s3://user-m-garlot-ece/project/bronze/_manifest.json
+2026-12-10 17:28:35        784 project/bronze/_manifest.json
+2026-12-10 17:28:34     214414 project/bronze/frequentation_gares/frequentation-gares.csv
+2026-12-10 17:28:32    2909048 project/bronze/regularite_tgv/regularite-mensuelle-tgv-aqst.csv
+=== step 01 snapshot finished | 2026-12-10 17:28:37 UTC

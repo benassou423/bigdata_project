@@ -1,5 +1,5 @@
-=== step 08 sensitivity | 2026-12-10 16:36:44 UTC | bucket: user-b-assouline-ece | commit: 9e7da04
-BASE=s3://user-b-assouline-ece/project
+=== step 08 sensitivity | 2026-12-10 17:31:32 UTC | bucket: user-m-garlot-ece | commit: 46566b1
+BASE=s3://user-m-garlot-ece/project
 Success
 true
 routes_compared|differences
@@ -33,4 +33,6 @@ minimum_trains|position|route|trains_operated|late_arrivals|pct_late
 3000|3|LYON PART DIEU - MONTPELLIER|3242|766|23.63
 3000|4|LYON PART DIEU - MARSEILLE ST CHARLES|5722|1350|23.59
 3000|5|MARNE LA VALLEE - LYON PART DIEU|4712|1088|23.09
-=== step 08 sensitivity finished | 2026-12-10 16:36:46 UTC
+top5_unchanged_at_1000
+true
+=== step 08 sensitivity finished | 2026-12-10 17:31:33 UTC

@@ -1,4 +1,114 @@
-=== step 02 silver | 2026-12-10 17:27:13 UTC | bucket: user-m-garlot-ece | commit: fb0d490
-secret/project-s3 configured
-configmap/project-config configured
+=== step 02 silver | 2026-12-10 17:28:37 UTC | bucket: user-m-garlot-ece | commit: 46566b1
+secret/project-s3 unchanged
+configmap/project-config unchanged
+job.batch "spark-silver" deleted from user-m-garlot-ece namespace
 job.batch/spark-silver created
+image id: docker.io/inseefrlab/onyxia-vscode-pyspark@sha256:74f24c7ceb55b144b084bb3f22e032ec9df139a3e19c73f53a86461fcade6be6
+commit 46566b1 | Thu Dec 10 05:28:45 PM UTC 2026 | namespace user-m-garlot-ece
+WARNING: Using incubator modules: jdk.incubator.vector
+BOM check: first 3 bytes of the file = efbbbf (efbbbf = UTF-8 BOM)
+17:29:05.327 [Thread-4] WARN  org.apache.spark.util.SparkStringUtils - Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+BOM check: rows with an unparseable month = 0 (0 means the first column is read correctly despite the BOM)
+
+=== departure_station_traffic_2025
++------------------------------+--------------------------------------------------+------------+--------------------+
+|aqst_station                  |matched_stations                                  |match_method|total_voyageurs_2025|
++------------------------------+--------------------------------------------------+------------+--------------------+
+|AIX EN PROVENCE TGV           |Aix-en-Provence TGV                               |auto        |4040747             |
+|ANGERS SAINT LAUD             |Angers Saint-Laud                                 |auto        |8291367             |
+|ANGOULEME                     |Angoulême                                         |auto        |2343703             |
+|ANNECY                        |Annecy                                            |auto        |3884763             |
+|ARRAS                         |Arras                                             |auto        |5077099             |
+|AVIGNON TGV                   |Avignon TGV                                       |auto        |4576714             |
+|BESANCON FRANCHE COMTE TGV    |Besançon Franche-Comté TGV                        |auto        |700755              |
+|BORDEAUX ST JEAN              |Bordeaux Saint-Jean                               |auto        |23988186            |
+|BREST                         |Brest                                             |auto        |2785583             |
+|CHAMBERY CHALLES LES EAUX     |Chambéry - Challes-les-Eaux                       |auto        |6073015             |
+|DOUAI                         |Douai                                             |auto        |4220794             |
+|DUNKERQUE                     |Dunkerque                                         |auto        |2408346             |
+|GRENOBLE                      |Grenoble                                          |auto        |9258286             |
+|LAVAL                         |Laval                                             |auto        |1917111             |
+|LE MANS                       |Le Mans                                           |auto        |6530247             |
+|LYON PART DIEU                |Lyon Part Dieu                                    |auto        |47278206            |
+|MARSEILLE ST CHARLES          |Marseille Saint-Charles                           |auto        |19793826            |
+|METZ                          |Metz                                              |auto        |10966136            |
+|NANCY                         |Nancy                                             |auto        |10043456            |
+|NANTES                        |Nantes                                            |auto        |20488073            |
+|NIMES                         |Nîmes                                             |auto        |5045729             |
+|PARIS EST                     |Paris Est                                         |auto        |43352080            |
+|PARIS MONTPARNASSE            |Paris Montparnasse                                |auto        |70170177            |
+|PERPIGNAN                     |Perpignan                                         |auto        |2035700             |
+|POITIERS                      |Poitiers                                          |auto        |3798568             |
+|QUIMPER                       |Quimper                                           |auto        |1801459             |
+|REIMS                         |Reims                                             |auto        |5345529             |
+|RENNES                        |Rennes                                            |auto        |17209225            |
+|SAINT ETIENNE CHATEAUCREUX    |Saint-Étienne Châteaucreux                        |auto        |6054642             |
+|ST MALO                       |Saint-Malo                                        |auto        |1958835             |
+|ST PIERRE DES CORPS           |Saint-Pierre-des-Corps                            |auto        |4525655             |
+|STRASBOURG                    |Strasbourg                                        |auto        |27634507            |
+|TOULON                        |Toulon                                            |auto        |5768802             |
+|TOULOUSE MATABIAU             |Toulouse Matabiau                                 |auto        |14933345            |
+|TOURCOING                     |Tourcoing                                         |auto        |727242              |
+|TOURS                         |Tours                                             |auto        |6383565             |
+|VANNES                        |Vannes                                            |auto        |2511276             |
+|BELLEGARDE (AIN)              |Bellegarde-sur-Valserine                          |manual      |2634568             |
+|DIJON VILLE                   |Dijon                                             |manual      |8520421             |
+|LA ROCHELLE VILLE             |La Rochelle                                       |manual      |3225745             |
+|LE CREUSOT MONTCEAU MONTCHANIN|Le Creusot - Montceau-les-Mines - Montchanin TGV  |manual      |661251              |
+|LILLE                         |Lille Europe + Lille Flandres                     |manual      |33824620            |
+|MACON LOCHE                   |Mâcon Loché TGV                                   |manual      |463286              |
+|MARNE LA VALLEE               |Marne-la-Vallée Chessy                            |manual      |4240650             |
+|MONTPELLIER                   |Montpellier Saint-Roch + Montpellier Sud de France|manual      |10478523            |
+|MULHOUSE VILLE                |Mulhouse                                          |manual      |7953570             |
+|NICE VILLE                    |Nice                                              |manual      |12088273            |
+|PARIS LYON                    |Paris Gare de Lyon                                |manual      |122546761           |
+|PARIS NORD                    |Paris Gare du Nord                                |manual      |263160032           |
+|VALENCE ALIXAN TGV            |Valence TGV Rhône-Alpes Sud                       |manual      |3431480             |
+|BARCELONA                     |NULL                                              |unmatched   |NULL                |
++------------------------------+--------------------------------------------------+------------+--------------------+
+
+
+=== Data quality summary
++-----------------------------------------------------------+---------+-------------------+-------------------------------------------------------+
+|rule                                                       |rows_read|rows_kept_in_silver|action                                                 |
++-----------------------------------------------------------+---------+-------------------+-------------------------------------------------------+
+|rows_read                                                  |12907    |NULL               |none                                                   |
+|unparseable_month                                          |0        |NULL               |none expected (check of the BOM and of the date format)|
+|parse_failures:duree_moyenne                               |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:nb_train_prevu                              |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:nb_annulation                               |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:nb_train_depart_retard                      |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:retard_moyen_depart                         |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:retard_moyen_tous_trains_depart             |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:nb_train_retard_arrivee                     |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:retard_moyen_arrivee                        |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:retard_moyen_tous_trains_arrivee            |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:nb_train_retard_sup_15                      |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:retard_moyen_trains_retard_sup15            |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:nb_train_retard_sup_30                      |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:nb_train_retard_sup_60                      |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:prct_cause_externe                          |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:prct_cause_infra                            |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:prct_cause_gestion_trafic                   |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:prct_cause_materiel_roulant                 |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:prct_cause_gestion_gare                     |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:prct_cause_prise_en_charge_voyageurs        |0        |NULL               |none expected: a non-empty text that is not a number   |
+|duplicate_key (month, service, departure, arrival)         |0        |0                  |removed (row_number, rule above)                       |
+|silver_rows_written                                        |12907    |12834              |silver/regularite_tgv partitioned by year              |
+|quarantined_rows_total (distinct rows, first rule wins)    |73       |0                  |written to quarantine/regularite_tgv                   |
+|null_counts (scheduled, cancelled or late arrivals is null)|0        |0                  |quarantine                                             |
+|no_scheduled_train (trains_scheduled = 0)                  |73       |0                  |quarantine                                             |
+|cancellations_exceed_scheduled                             |63       |0                  |quarantine                                             |
+|late_arrivals_exceed_operated                              |63       |0                  |quarantine                                             |
+|dq_causes_not_100 (|sum of 6 causes - 100| > 1)            |281      |208                |kept, flag column                                      |
+|dq_negative_mean_delay (avg_delay_arrival_late_min < 0)    |2        |2                  |kept, flag column                                      |
+|dq_zero_duration (avg_duration_min <= 0)                   |73       |0                  |kept, flag column                                      |
+|dq_late15_gt_late (late_over_15 > trains_late_arrival)     |31       |31                 |kept, flag column                                      |
+|stations_written                                           |2998     |NULL               |silver/stations                                        |
+|station_match_auto (2025 national departure stations)      |37       |NULL               |silver/departure_station_traffic_2025                  |
+|station_match_manual (2025 national departure stations)    |13       |NULL               |silver/departure_station_traffic_2025                  |
+|station_match_unmatched (2025 national departure stations) |1        |NULL               |silver/departure_station_traffic_2025                  |
++-----------------------------------------------------------+---------+-------------------+-------------------------------------------------------+
+
+SPARK_SUBMIT_SECONDS=73.69
+=== step 02 silver finished | 2026-12-10 17:30:06 UTC
