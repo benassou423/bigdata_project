@@ -53,6 +53,17 @@ FROM (SELECT departure_station || ' - ' || arrival_station AS route, sum(operate
 CREATE OR REPLACE TEMP TABLE cancelled_2018 AS
 SELECT right(date, 2) AS month, sum(cancelled) AS cancelled FROM clean WHERE year = 2018 GROUP BY month;
 
+-- National route-months of 2026 with a cause sum > 0, six cause shares normalised to 100 (as gold.py); used by the 2026 series-break facts.
+CREATE OR REPLACE TEMP TABLE causes_2026 AS
+SELECT date, nb_train_retard_arrivee AS late,
+       (coalesce(prct_cause_infra, 0) + coalesce(prct_cause_gestion_trafic, 0)) / cs AS infra_traffic,
+       coalesce(prct_cause_gestion_gare, 0) / cs AS station
+FROM (SELECT *, coalesce(prct_cause_externe, 0) + coalesce(prct_cause_infra, 0) + coalesce(prct_cause_gestion_trafic, 0)
+             + coalesce(prct_cause_materiel_roulant, 0) + coalesce(prct_cause_gestion_gare, 0)
+             + coalesce(prct_cause_prise_en_charge_voyageurs, 0) AS cs
+      FROM raw WHERE service = 'National' AND left(date, 4) = '2026')
+WHERE cs > 0;
+
 SELECT 'FACT ' || name || ' = ' || value AS line FROM (
     -- section 3, quality table: 12,907 rows, 351 multi-line comments, 73 quarantined of which 50 in April 2020
     SELECT 1 AS n, 'raw_rows' AS name, CAST(count(*) AS VARCHAR) AS value FROM raw
@@ -114,4 +125,18 @@ SELECT 'FACT ' || name || ' = ' || value AS line FROM (
       FROM read_csv(getvariable('mapping'), delim = ';', header = true)
     UNION ALL SELECT 28, 'PARIS_VAUGIRARD_national_departures_2025', CAST(count(*) AS VARCHAR) FROM clean
       WHERE departure_station = 'PARIS VAUGIRARD' AND year = 2025 AND service = 'National'
+    -- section 4, 2026 series break (report: infrastructure + traffic management 41.2 % of late trains in 2026-01..04, 9.5 % in 2026-05..09; station 9.0 -> 26.3 %)
+    UNION ALL SELECT 29, 'national_2026_infra_plus_traffic_share_pct_months_01_to_04', CAST(round(100 * sum(infra_traffic * late) / sum(late), 1) AS VARCHAR)
+      FROM causes_2026 WHERE date <= '2026-04'
+    UNION ALL SELECT 30, 'national_2026_infra_plus_traffic_share_pct_months_05_to_09', CAST(round(100 * sum(infra_traffic * late) / sum(late), 1) AS VARCHAR)
+      FROM causes_2026 WHERE date >= '2026-05'
+    UNION ALL SELECT 31, 'national_2026_station_share_pct_months_01_to_04_vs_05_to_09',
+      (SELECT CAST(round(100 * sum(station * late) / sum(late), 1) AS VARCHAR) FROM causes_2026 WHERE date <= '2026-04') || ' vs '
+      || (SELECT CAST(round(100 * sum(station * late) / sum(late), 1) AS VARCHAR) FROM causes_2026 WHERE date >= '2026-05')
+    -- National 2026 rows whose six causes sum to 0 or not to 100 (+-1): 12 (3 at 0)
+    UNION ALL SELECT 32, 'national_2026_rows_causes_sum_not_100', CAST(count(*) AS VARCHAR) FROM raw
+      WHERE service = 'National' AND left(date, 4) = '2026'
+        AND abs(coalesce(prct_cause_externe, 0) + coalesce(prct_cause_infra, 0) + coalesce(prct_cause_gestion_trafic, 0)
+              + coalesce(prct_cause_materiel_roulant, 0) + coalesce(prct_cause_gestion_gare, 0)
+              + coalesce(prct_cause_prise_en_charge_voyageurs, 0) - 100) > 1
 ) ORDER BY n;

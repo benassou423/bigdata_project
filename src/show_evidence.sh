@@ -57,7 +57,8 @@ screen_04() {
     /^=== gold\/routes_2025/ {f = 1} f && /^\|[0-9]+ +\|/ {
       printf "%-5s %-46.46s %8s %6s %7s | %7s %7s %12s\n", t($2), t($3), t($6), t($7), t($8), t($10), t($11), t($12); if (++n == 10) exit}' <<< "$logs" | short
   pick '^uniform 15-min' <<< "$logs" | short
-  awk '/^=== gold\/traffic_delay_correlation/ {f = 1} f && /^\|/' <<< "$logs" | short
+  # the correlation table is wider than a terminal: gold.py prints the same figures on two lines (passengers, TGV trains)
+  pick '^n = |^correlation ' <<< "$logs" | short
   pick 'SPARK_SUBMIT' <<< "$logs"
 }
 
@@ -74,7 +75,7 @@ screen_05() {
 
 screen_06() {
   # runs the verification now (about 10 s) and keeps its key lines, sha256 shortened to 8 characters
-  src/verify/run_verify.sh 2>&1 | pick 'sha256 |^SNAPSHOT|^CHECK|^UNIFORM15|^VERIFICATION|FAILED' \
+  src/verify/run_verify.sh 2>&1 | pick '^manifest|sha256 |^SNAPSHOT|^CHECK|^UNIFORM15|^VERIFICATION|FAILED' \
     | sed -E 's/([0-9a-f]{8})[0-9a-f]{56}/\1.../g; s/ of the official top 10 stay in the top 10 under the uniform 15-min threshold,/ of the official top 10 kept at a uniform 15-min threshold,/' | short
 }
 
@@ -91,7 +92,7 @@ screen_07() {
 screen_08() {
   local logs
   # lines of the benchmark loops (formats, 3 runs Spark against DuckDB, medians): printed by scripts, only in the log
-  pick '^=== step|^bronze CSV|^silver Parquet|^Parquet is|^run [0-9]|^median' "$LOGS/05_bench.log" | short
+  pick '^=== step|^bronze CSV|^silver Parquet|^Parquet is|^run [0-9]|^median|^small files' "$LOGS/05_bench.log" | short
   # the schema benchmark is a Job: live while it exists
   if logs="$(kubectl logs job/spark-bench-schema 2>/dev/null)"; then
     kubectl get job spark-bench-schema | short
@@ -127,11 +128,11 @@ screen_11() {
   for j in spark-scale-silver-x10 spark-scale-gold-x10 spark-scale-silver-x100 spark-scale-gold-x100; do
     if logs="$(kubectl logs "job/$j" 2>/dev/null)"; then
       live=1
-      pick "$keys" <<< "$logs" | sed -E "s/^uniform 15-min threshold: [0-9]+\/[0-9]+ of the official top 10 stay in the top 10; /uniform 15-min threshold: /; s/^/${j#spark-scale-}: /" | fit
+      pick "$keys" <<< "$logs" | sed -E "s/ of the official top 10 stay in the top 10;/ of the top 10 kept;/; s/^/${j#spark-scale-}: /" | fit
     fi
   done
   # DuckDB, timings, memory, summary and clean-up are printed by run_scale.sh: only in the log (it also holds the Job lines, used if the Jobs are gone)
-  [ "$live" = 1 ] || { echo "(Jobs no longer on the cluster (TTL 1 h or deleted for the pod quota): Job lines from $LOGS/10_scale.log)"; pick "$keys" "$LOGS/10_scale.log" | sed -E "s/^uniform 15-min threshold: [0-9]+\/[0-9]+ of the official top 10 stay in the top 10; /uniform 15-min threshold: /" | fit; }
+  [ "$live" = 1 ] || { echo "(Jobs no longer on the cluster (TTL 1 h or deleted for the pod quota): Job lines from $LOGS/10_scale.log)"; pick "$keys" "$LOGS/10_scale.log" | sed -E "s/ of the official top 10 stay in the top 10;/ of the top 10 kept;/" | fit; }
   pick '^job spark-|^FAILED|^SCALE CHECKS|^SCALE CHECK .*FAILED|^SCALE CORRELATION|^DUCKDB SCALE|^duckdb on|^\| (scale|x10|x100) |^SCALE TEST|^left in|^ +Total Size|^ConfigMap' "$LOGS/10_scale.log" | fit
 }
 
