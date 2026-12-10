@@ -4,6 +4,7 @@
 # Usage: ./src/show_evidence.sh NN     (run it in the terminal of the Onyxia service, S3 credentials exported)
 #   01 ingest Job            02 raw data in S3          03 Spark Job silver     04 Spark Job gold
 #   05 processed data in S3  06 DuckDB verification (run live)     07 Kubernetes + quota   08 benchmarks
+#   09 route threshold sensitivity (run live, about 10 s)
 # 01, 03 and 04 read the Job logs of the cluster (Jobs are deleted 1 h after the end), else evidence/logs/.
 set -euo pipefail
 
@@ -79,7 +80,12 @@ screen_08() {
   pick '^=== step|^bronze CSV|^silver Parquet|^Parquet is|^run [0-9]|^median|^inferSchema|^explicit schema|^speed-up' "$LOGS/05_bench.log" | short
 }
 
-nn="${1:?usage: src/show_evidence.sh NN (01..08)}"
-declare -F "screen_$nn" >/dev/null || { echo "unknown screen: $nn (choose 01..08)"; exit 2; }
+screen_09() {
+  # runs the sensitivity check now (log: evidence/logs/08_sensitivity.log); the DuckDB output is about 30 lines
+  src/verify/run_sensitivity.sh 2>&1 | short
+}
+
+nn="${1:?usage: src/show_evidence.sh NN (01..09)}"
+declare -F "screen_$nn" >/dev/null || { echo "unknown screen: $nn (choose 01..09)"; exit 2; }
 echo "Onyxia namespace: ${KUBERNETES_NAMESPACE:?not set} | captured $(date -u '+%Y-%m-%d %H:%M:%S UTC') | commit $(git rev-parse --short HEAD)"
 "screen_$nn"

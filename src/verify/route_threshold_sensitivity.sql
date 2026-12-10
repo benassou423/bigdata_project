@@ -46,10 +46,12 @@ SELECT * FROM ranking_differences ORDER BY route;
 SELECT * FROM ranking_at_500 ORDER BY route_rank, route LIMIT 5;
 
 SELECT CASE
-    WHEN (SELECT count(*) FROM ranking_at_500) = 104
+    WHEN (SELECT count(*) FROM ranking_at_500) > 0
+     AND (SELECT count(*) FROM ranking_at_500)
+         = (SELECT count(*) FROM read_parquet(getvariable('base') || '/gold/routes_2025/*.parquet'))
      AND NOT EXISTS (SELECT 1 FROM ranking_differences)
     THEN 'RANKING CHECK OK'
-    ELSE error('Expected 104 routes and zero differences from Spark Gold')
+    ELSE error('Expected as many routes as Spark Gold (gold/routes_2025) and zero differences')
 END AS validation;
 
 -- Compare route rankings and traffic coverage at three minimum train counts.
