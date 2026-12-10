@@ -139,4 +139,24 @@ SELECT 'FACT ' || name || ' = ' || value AS line FROM (
         AND abs(coalesce(prct_cause_externe, 0) + coalesce(prct_cause_infra, 0) + coalesce(prct_cause_gestion_trafic, 0)
               + coalesce(prct_cause_materiel_roulant, 0) + coalesce(prct_cause_gestion_gare, 0)
               + coalesce(prct_cause_prise_en_charge_voyageurs, 0) - 100) > 1
+    -- inconsistent threshold counts of the raw file (all raw rows): late_over_60 > late_over_30 (report: 354 rows, 2025-01..03) and a negative late_over_30 (43 rows)
+    UNION ALL SELECT 33, 'rows_late_over_60_greater_than_late_over_30', CAST(count(*) AS VARCHAR) FROM raw
+      WHERE nb_train_retard_sup_60 > nb_train_retard_sup_30
+    UNION ALL SELECT 34, 'rows_late_over_60_greater_than_late_over_30_months', coalesce(string_agg(DISTINCT date, ' ' ORDER BY date), 'none') FROM raw
+      WHERE nb_train_retard_sup_60 > nb_train_retard_sup_30
+    UNION ALL SELECT 35, 'rows_negative_late_over_30', CAST(count(*) AS VARCHAR) FROM raw
+      WHERE nb_train_retard_sup_30 < 0
+    UNION ALL SELECT 36, 'rows_negative_late_over_30_months', coalesce(string_agg(DISTINCT date, ' ' ORDER BY date), 'none') FROM raw
+      WHERE nb_train_retard_sup_30 < 0
+    UNION ALL SELECT 37, 'example_2025_01_FRANCFORT_PARIS_EST_late_over_15_30_60',
+      coalesce(string_agg('over15 ' || nb_train_retard_sup_15 || ', over30 ' || nb_train_retard_sup_30 || ', over60 ' || nb_train_retard_sup_60, '; '), 'not found') FROM raw
+      WHERE date = '2025-01' AND upper(trim(gare_depart)) = 'FRANCFORT' AND upper(trim(gare_arrivee)) = 'PARIS EST'
+    UNION ALL SELECT 38, 'example_2025_01_LAUSANNE_PARIS_LYON_late_over_15_30_60',
+      coalesce(string_agg('over15 ' || nb_train_retard_sup_15 || ', over30 ' || nb_train_retard_sup_30 || ', over60 ' || nb_train_retard_sup_60, '; '), 'not found') FROM raw
+      WHERE date = '2025-01' AND upper(trim(gare_depart)) = 'LAUSANNE' AND upper(trim(gare_arrivee)) = 'PARIS LYON'
+    -- International rows per year, and how many have late arrivals = late_over_15 (2021-2024 and 2026: all of them; 2018-2020 and 2025: only some)
+    UNION ALL SELECT 100 + year - 2018, 'international_rows_late_equals_late_over_15_' || year, rows || ' rows, ' || equal || ' with late = late_over_15'
+      FROM (SELECT CAST(left(date, 4) AS INTEGER) AS year, count(*) AS rows,
+                   count(*) FILTER (WHERE nb_train_retard_arrivee = nb_train_retard_sup_15) AS equal
+            FROM raw WHERE service = 'International' GROUP BY year)
 ) ORDER BY n;
