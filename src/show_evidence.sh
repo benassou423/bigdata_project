@@ -24,7 +24,7 @@ trim_hash() { sed -E 's/(part-[0-9]+)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
 job_logs() { kubectl logs "job/$1" 2>/dev/null || sed -n '/^image id/,$p' "$LOGS/$2"; }
 
 screen_01() {
-  kubectl get job ingest-bronze 2>/dev/null || echo "(Job deleted 1 h after its end: lines below from $LOGS/01_ingest.log)"
+  kubectl get job ingest-bronze 2>/dev/null || echo "(Job no longer on the cluster (TTL 1 h or deleted for the pod quota): lines below from $LOGS/01_ingest.log)"
   job_logs ingest-bronze 01_ingest.log | tr '\r' '\n' \
     | pick 'bytes=|upload: |downloaded_at_utc|"key"|total_bytes' | sed -E 's/"url": "[^"]*", //; s/([0-9a-f]{8})[0-9a-f]{56}/\1.../g' | short
 }
@@ -96,7 +96,7 @@ screen_08() {
   if logs="$(kubectl logs job/spark-bench-schema 2>/dev/null)"; then
     kubectl get job spark-bench-schema | short
   else
-    echo "(Job spark-bench-schema deleted 1 h after its end: lines below from $LOGS/05_bench.log)"
+    echo "(Job spark-bench-schema no longer on the cluster (TTL 1 h or deleted for the pod quota): lines below from $LOGS/05_bench.log)"
     logs="$(sed -n '/^image id/,$p' "$LOGS/05_bench.log")"
   fi
   pick '^inferSchema|^explicit schema|^speed-up|^SPARK_SUBMIT' <<< "$logs" | short
@@ -114,7 +114,7 @@ screen_10() {
     # the DuckDB read comes after the Job (run_iceberg_check.sh): only in the log
     logs+=$'\n'"$(sed -n '/^--- DuckDB/,$p' "$LOGS/09_iceberg.log")"
   else
-    echo "(Job spark-iceberg deleted 1 h after its end: lines below from $LOGS/09_iceberg.log)"
+    echo "(Job spark-iceberg no longer on the cluster (TTL 1 h or deleted for the pod quota): lines below from $LOGS/09_iceberg.log)"
     logs="$(sed -n '/^image id/,$p' "$LOGS/09_iceberg.log")"
   fi
   pick '^commit|^=== lake|^rows:|^parquet dir|^iceberg (data|metadata)|^time travel|^ICEBERG|^---|^source|^(iceberg|parquet)\||OK|SKIPPED|SPARK_SUBMIT' <<< "$logs" | short
@@ -131,7 +131,7 @@ screen_11() {
     fi
   done
   # DuckDB, timings, memory, summary and clean-up are printed by run_scale.sh: only in the log (it also holds the Job lines, used if the Jobs are gone)
-  [ "$live" = 1 ] || { echo "(Jobs deleted 1 h after their end: Job lines from $LOGS/10_scale.log)"; pick "$keys" "$LOGS/10_scale.log" | sed -E "s/^uniform 15-min threshold: [0-9]+\/[0-9]+ of the official top 10 stay in the top 10; /uniform 15-min threshold: /" | fit; }
+  [ "$live" = 1 ] || { echo "(Jobs no longer on the cluster (TTL 1 h or deleted for the pod quota): Job lines from $LOGS/10_scale.log)"; pick "$keys" "$LOGS/10_scale.log" | sed -E "s/^uniform 15-min threshold: [0-9]+\/[0-9]+ of the official top 10 stay in the top 10; /uniform 15-min threshold: /" | fit; }
   pick '^job spark-|^FAILED|^SCALE CHECKS|^SCALE CHECK .*FAILED|^SCALE CORRELATION|^DUCKDB SCALE|^duckdb on|^\| (scale|x10|x100) |^SCALE TEST|^left in|^ +Total Size|^ConfigMap' "$LOGS/10_scale.log" | fit
 }
 
