@@ -1,43 +1,741 @@
-=== step 10 scale | 2026-12-10 13:28:10 UTC | bucket: user-b-assouline-ece | commit: 1a795ed
+=== step 10 scale | 2026-12-10 15:02:39 UTC | bucket: user-b-assouline-ece | commit: 3e79066
 secret/project-s3 unchanged
 configmap/project-config unchanged
-=== 1. build and upload the 100x file
-upload of the 100x file: 4.44s
-1x file: 2909048 bytes; 100x file on S3:
-2026-12-10 13:28:19  277.4 MiB regularite-mensuelle-tgv-aqst.csv
-=== 2. Spark Job on the 100x file
+=== scale x10: build the scaled bronze file and upload it to s3://user-b-assouline-ece/scale_x10/bronze
+upload of the x10 file: 4.0s, 129070 rows, 29433848 bytes (28.1 MiB)
+=== scale x10: Spark Job silver (S3_PREFIX=scale_x10)
 secret/project-s3 unchanged
-configmap/project-config unchanged
-job.batch/spark-scale-x100 created
+configmap/project-config configured
+job.batch/spark-scale-silver-x10 created
 image id: docker.io/inseefrlab/onyxia-vscode-pyspark@sha256:74f24c7ceb55b144b084bb3f22e032ec9df139a3e19c73f53a86461fcade6be6
-commit 1a795ed | Thu Dec 10 01:28:28 PM UTC 2026 | namespace user-b-assouline-ece
+commit 3e79066 | Thu Dec 10 03:03:00 PM UTC 2026 | namespace user-b-assouline-ece
 WARNING: Using incubator modules: jdk.incubator.vector
-input rows: 1x = 12907, 100x = 1290700
-time: 1x 10.83s, 100x 7.12s (read + aggregate, JVM already started)
-year | trains_operated 1x | trains_operated 100x | late_arrivals 100x
-2018 | 383053 | 38305300 | 6819900
-2019 | 368835 | 36883500 | 5101200
-2020 | 250584 | 25058400 | 3107900
-2021 | 366568 | 36656800 | 4134100
-2022 | 430843 | 43084300 | 6173900
-2023 | 430062 | 43006200 | 6311900
-2024 | 439992 | 43999200 | 6021800
-2025 | 434624 | 43462400 | 6541200
-2026 | 318473 | 31847300 | 5963800
-1x equals gold/yearly_punctuality (All): True
-SCALE CHECK OK: every yearly total of the 100x file is exactly 100 times the 1x total
-SPARK_SUBMIT_SECONDS=39.64
-job total (creation, clone, spark-submit, logs): 51.64s
-=== 3. pod of the Job
-POD                      PHASE       REASON      EXIT   RESTARTS   MEM_LIMIT
-spark-scale-x100-mnqk9   Succeeded   Completed   0      0          2000Mi
-OOMKilled: no (terminated reason: Completed)
-kubectl top pod, sample with the highest memory (of 6 samples):
-spark-scale-x100-mnqk9   1827m   495Mi   
-=== 4. DuckDB on the 100x file of S3 (vscode pod)
-Success
+BOM check: first 3 bytes of the file = efbbbf (efbbbf = UTF-8 BOM)
+15:03:20.237 [Thread-4] WARN  org.apache.spark.util.SparkStringUtils - Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+BOM check: rows with an unparseable month = 0 (0 means the first column is read correctly despite the BOM)
+
+=== departure_station_traffic_2025
++------------------------------+--------------------------------------------------+------------+--------------------+
+|aqst_station                  |matched_stations                                  |match_method|total_voyageurs_2025|
++------------------------------+--------------------------------------------------+------------+--------------------+
+|AIX EN PROVENCE TGV           |Aix-en-Provence TGV                               |auto        |4040747             |
+|ANGERS SAINT LAUD             |Angers Saint-Laud                                 |auto        |8291367             |
+|ANGOULEME                     |Angoulême                                         |auto        |2343703             |
+|ANNECY                        |Annecy                                            |auto        |3884763             |
+|ARRAS                         |Arras                                             |auto        |5077099             |
+|AVIGNON TGV                   |Avignon TGV                                       |auto        |4576714             |
+|BESANCON FRANCHE COMTE TGV    |Besançon Franche-Comté TGV                        |auto        |700755              |
+|BORDEAUX ST JEAN              |Bordeaux Saint-Jean                               |auto        |23988186            |
+|BREST                         |Brest                                             |auto        |2785583             |
+|CHAMBERY CHALLES LES EAUX     |Chambéry - Challes-les-Eaux                       |auto        |6073015             |
+|DOUAI                         |Douai                                             |auto        |4220794             |
+|DUNKERQUE                     |Dunkerque                                         |auto        |2408346             |
+|GRENOBLE                      |Grenoble                                          |auto        |9258286             |
+|LAVAL                         |Laval                                             |auto        |1917111             |
+|LE MANS                       |Le Mans                                           |auto        |6530247             |
+|LYON PART DIEU                |Lyon Part Dieu                                    |auto        |47278206            |
+|MARSEILLE ST CHARLES          |Marseille Saint-Charles                           |auto        |19793826            |
+|METZ                          |Metz                                              |auto        |10966136            |
+|NANCY                         |Nancy                                             |auto        |10043456            |
+|NANTES                        |Nantes                                            |auto        |20488073            |
+|NIMES                         |Nîmes                                             |auto        |5045729             |
+|PARIS EST                     |Paris Est                                         |auto        |43352080            |
+|PARIS MONTPARNASSE            |Paris Montparnasse                                |auto        |70170177            |
+|PERPIGNAN                     |Perpignan                                         |auto        |2035700             |
+|POITIERS                      |Poitiers                                          |auto        |3798568             |
+|QUIMPER                       |Quimper                                           |auto        |1801459             |
+|REIMS                         |Reims                                             |auto        |5345529             |
+|RENNES                        |Rennes                                            |auto        |17209225            |
+|SAINT ETIENNE CHATEAUCREUX    |Saint-Étienne Châteaucreux                        |auto        |6054642             |
+|ST MALO                       |Saint-Malo                                        |auto        |1958835             |
+|ST PIERRE DES CORPS           |Saint-Pierre-des-Corps                            |auto        |4525655             |
+|STRASBOURG                    |Strasbourg                                        |auto        |27634507            |
+|TOULON                        |Toulon                                            |auto        |5768802             |
+|TOULOUSE MATABIAU             |Toulouse Matabiau                                 |auto        |14933345            |
+|TOURCOING                     |Tourcoing                                         |auto        |727242              |
+|TOURS                         |Tours                                             |auto        |6383565             |
+|VANNES                        |Vannes                                            |auto        |2511276             |
+|BELLEGARDE (AIN)              |Bellegarde-sur-Valserine                          |manual      |2634568             |
+|DIJON VILLE                   |Dijon                                             |manual      |8520421             |
+|LA ROCHELLE VILLE             |La Rochelle                                       |manual      |3225745             |
+|LE CREUSOT MONTCEAU MONTCHANIN|Le Creusot - Montceau-les-Mines - Montchanin TGV  |manual      |661251              |
+|LILLE                         |Lille Europe + Lille Flandres                     |manual      |33824620            |
+|MACON LOCHE                   |Mâcon Loché TGV                                   |manual      |463286              |
+|MARNE LA VALLEE               |Marne-la-Vallée Chessy                            |manual      |4240650             |
+|MONTPELLIER                   |Montpellier Saint-Roch + Montpellier Sud de France|manual      |10478523            |
+|MULHOUSE VILLE                |Mulhouse                                          |manual      |7953570             |
+|NICE VILLE                    |Nice                                              |manual      |12088273            |
+|PARIS LYON                    |Paris Gare de Lyon                                |manual      |122546761           |
+|PARIS NORD                    |Paris Gare du Nord                                |manual      |263160032           |
+|VALENCE ALIXAN TGV            |Valence TGV Rhône-Alpes Sud                       |manual      |3431480             |
+|BARCELONA                     |NULL                                              |unmatched   |NULL                |
++------------------------------+--------------------------------------------------+------------+--------------------+
+
+
+=== Data quality summary
++-----------------------------------------------------------+---------+-------------------+-------------------------------------------------------+
+|rule                                                       |rows_read|rows_kept_in_silver|action                                                 |
++-----------------------------------------------------------+---------+-------------------+-------------------------------------------------------+
+|rows_read                                                  |129070   |NULL               |none                                                   |
+|unparseable_month                                          |0        |NULL               |none expected (check of the BOM and of the date format)|
+|parse_failures:duree_moyenne                               |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:nb_train_prevu                              |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:nb_annulation                               |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:nb_train_depart_retard                      |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:retard_moyen_depart                         |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:retard_moyen_tous_trains_depart             |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:nb_train_retard_arrivee                     |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:retard_moyen_arrivee                        |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:retard_moyen_tous_trains_arrivee            |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:nb_train_retard_sup_15                      |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:retard_moyen_trains_retard_sup15            |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:nb_train_retard_sup_30                      |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:nb_train_retard_sup_60                      |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:prct_cause_externe                          |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:prct_cause_infra                            |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:prct_cause_gestion_trafic                   |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:prct_cause_materiel_roulant                 |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:prct_cause_gestion_gare                     |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:prct_cause_prise_en_charge_voyageurs        |0        |NULL               |none expected: a non-empty text that is not a number   |
+|duplicate_key (month, service, departure, arrival)         |0        |0                  |removed (row_number, rule above)                       |
+|silver_rows_written                                        |129070   |128340             |silver/regularite_tgv partitioned by year              |
+|quarantined_rows_total (distinct rows, first rule wins)    |730      |0                  |written to quarantine/regularite_tgv                   |
+|null_counts (scheduled, cancelled or late arrivals is null)|0        |0                  |quarantine                                             |
+|no_scheduled_train (trains_scheduled = 0)                  |730      |0                  |quarantine                                             |
+|cancellations_exceed_scheduled                             |630      |0                  |quarantine                                             |
+|late_arrivals_exceed_operated                              |630      |0                  |quarantine                                             |
+|dq_causes_not_100 (|sum of 6 causes - 100| > 1)            |2810     |2080               |kept, flag column                                      |
+|dq_negative_mean_delay (avg_delay_arrival_late_min < 0)    |20       |20                 |kept, flag column                                      |
+|dq_zero_duration (avg_duration_min <= 0)                   |730      |0                  |kept, flag column                                      |
+|dq_late15_gt_late (late_over_15 > trains_late_arrival)     |310      |310                |kept, flag column                                      |
+|stations_written                                           |2998     |NULL               |silver/stations                                        |
+|station_match_auto (2025 national departure stations)      |37       |NULL               |silver/departure_station_traffic_2025                  |
+|station_match_manual (2025 national departure stations)    |13       |NULL               |silver/departure_station_traffic_2025                  |
+|station_match_unmatched (2025 national departure stations) |1        |NULL               |silver/departure_station_traffic_2025                  |
++-----------------------------------------------------------+---------+-------------------+-------------------------------------------------------+
+
+SPARK_SUBMIT_SECONDS=89.51
+job spark-scale-silver-x10: submit 89.51s, total 104.3s, peak 1217 MiB (14 samples), OOMKilled: no (reason: Completed, exit 0)
+=== scale x10: Spark Job gold
+secret/project-s3 unchanged
+configmap/project-config unchanged
+job.batch/spark-scale-gold-x10 created
+image id: docker.io/inseefrlab/onyxia-vscode-pyspark@sha256:74f24c7ceb55b144b084bb3f22e032ec9df139a3e19c73f53a86461fcade6be6
+commit 3e79066 | Thu Dec 10 03:04:45 PM UTC 2026 | namespace user-b-assouline-ece
+WARNING: Using incubator modules: jdk.incubator.vector
+15:05:07.051 [Thread-4] WARN  org.apache.spark.util.SparkStringUtils - Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+
+=== gold/yearly_punctuality
++----+-------------+-------------+----------------+---------------+-------------+--------+-------------+-------------+------------+------------+------------+--------------+--------------------+------------------------+-------------------+------------------------+------------------------+
+|year|service      |complete_year|trains_scheduled|trains_operated|late_arrivals|pct_late|cancellations|pct_cancelled|late_over_15|late_over_30|late_over_60|cause_external|cause_infrastructure|cause_traffic_management|cause_rolling_stock|cause_station_management|cause_passenger_handling|
++----+-------------+-------------+----------------+---------------+-------------+--------+-------------+-------------+------------+------------+------------+--------------+--------------------+------------------------+-------------------+------------------------+------------------------+
+|2018|All          |true         |4146530         |3830530        |681990       |17.80   |316000       |7.62         |465570      |213510      |74850       |26.07         |23.53               |21.17                   |20.42              |5.4                     |3.41                    |
+|2019|All          |true         |3787900         |3688350        |510120       |13.83   |99550        |2.63         |353260      |165300      |62890       |25.06         |23.69               |23.23                   |17.97              |6.31                    |3.73                    |
+|2020|All          |true         |2638530         |2505840        |310790       |12.40   |132690       |5.03         |205630      |92260       |29220       |25.26         |30.02               |19.42                   |15.88              |6.35                    |3.07                    |
+|2021|All          |true         |3830870         |3665680        |413410       |11.28   |165190       |4.31         |303960      |150280      |53620       |25.23         |19.08               |15.19                   |16.16              |8.63                    |15.72                   |
+|2022|All          |true         |4377050         |4308430        |617390       |14.33   |68620        |1.57         |454320      |222320      |82450       |18.74         |17.99               |22.67                   |21.36              |8.49                    |10.75                   |
+|2023|All          |true         |4455440         |4300620        |631190       |14.68   |154820       |3.47         |464100      |230480      |91830       |16.58         |20.88               |23.2                    |20.32              |9.62                    |9.41                    |
+|2024|All          |true         |4448780         |4399920        |602180       |13.69   |48860        |1.10         |431240      |205560      |80270       |17.13         |22.17               |23.65                   |18.17              |9.04                    |9.85                    |
+|2025|All          |true         |4379740         |4346240        |654120       |15.05   |33500        |0.76         |491930      |199280      |134290      |19.76         |21.01               |24.53                   |17.68              |9.02                    |8.0                     |
+|2026|All          |false        |3228530         |3184730        |596380       |18.73   |43800        |1.36         |457040      |241300      |99280       |29.75         |10.83               |11.36                   |20.5               |19.14                   |8.42                    |
+|2018|International|true         |232410          |219920         |41250        |18.76   |12490        |5.37         |37560       |18370       |6160        |29.0          |17.85               |22.33                   |22.66              |5.27                    |2.88                    |
+|2019|International|true         |225380          |220700         |32160        |14.57   |4680         |2.08         |30830       |14460       |5310        |23.65         |19.86               |28.05                   |19.12              |6.22                    |3.1                     |
+|2020|International|true         |137090          |130990         |16550        |12.63   |6100         |4.45         |15750       |7420        |2290        |21.69         |30.47               |22.17                   |17.64              |5.65                    |2.39                    |
+|2021|International|true         |171560          |167070         |17150        |10.27   |4490         |2.62         |17150       |7420        |2350        |28.68         |17.19               |22.8                    |17.63              |7.39                    |6.31                    |
+|2022|International|true         |222000          |217910         |35220        |16.16   |4090         |1.84         |35220       |16270       |5320        |17.21         |14.99               |35.62                   |20.83              |5.88                    |5.45                    |
+|2023|International|true         |227700          |217710         |33100        |15.20   |9990         |4.39         |33100       |15590       |5240        |15.63         |15.94               |39.39                   |17.18              |7.14                    |4.72                    |
+|2024|International|true         |213230          |206290         |25070        |12.15   |6940         |3.25         |25070       |11480       |3400        |19.54         |20.85               |27.08                   |17.91              |7.6                     |7.01                    |
+|2025|International|true         |288370          |283620         |51330        |18.10   |4750         |1.65         |49050       |19680       |10390       |32.57         |17.97               |23.18                   |14.48              |7.05                    |4.75                    |
+|2026|International|false        |146650          |143590         |33690        |23.46   |3060         |2.09         |33690       |16210       |5750        |41.29         |7.2                 |25.16                   |13.83              |9.55                    |2.97                    |
+|2018|National     |true         |3914120         |3610610        |640740       |17.75   |303510       |7.75         |428010      |195140      |68690       |25.97         |23.73               |21.13                   |20.34              |5.41                    |3.43                    |
+|2019|National     |true         |3562520         |3467650        |477960       |13.78   |94870        |2.66         |322430      |150840      |57580       |25.15         |23.95               |22.91                   |17.9               |6.32                    |3.78                    |
+|2020|National     |true         |2501440         |2374850        |294240       |12.39   |126590       |5.06         |189880      |84840       |26930       |25.46         |29.99               |19.27                   |15.78              |6.39                    |3.11                    |
+|2021|National     |true         |3659310         |3498610        |396260       |11.33   |160700       |4.39         |286810      |142860      |51270       |25.08         |19.16               |14.86                   |16.1               |8.68                    |16.12                   |
+|2022|National     |true         |4155050         |4090520        |582170       |14.23   |64530        |1.55         |419100      |206050      |77130       |18.84         |18.17               |21.89                   |21.39              |8.65                    |11.07                   |
+|2023|National     |true         |4227740         |4082910        |598090       |14.65   |144830       |3.43         |431000      |214890      |86590       |16.63         |21.15               |22.3                    |20.5               |9.75                    |9.67                    |
+|2024|National     |true         |4235550         |4193630        |577110       |13.76   |41920        |0.99         |406170      |194080      |76870       |17.02         |22.22               |23.5                    |18.18              |9.1                     |9.97                    |
+|2025|National     |true         |4091370         |4062620        |602790       |14.84   |28750        |0.70         |442880      |179600      |123900      |18.67         |21.27               |24.65                   |17.96              |9.18                    |8.28                    |
+|2026|National     |false        |3081880         |3041140        |562690       |18.50   |40740        |1.32         |423350      |225090      |93530       |29.06         |11.05               |10.53                   |20.9               |19.72                   |8.74                    |
++----+-------------+-------------+----------------+---------------+-------------+--------+-------------+-------------+------------+------------+------------+--------------+--------------------+------------------------+-------------------+------------------------+------------------------+
+
+
+=== gold/routes_2025
+15:05:28.731 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:28.753 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:28.755 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:28.759 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:28.761 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:29.489 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:29.490 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:29.492 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:29.492 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:30.362 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:30.363 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:30.364 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:30.364 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
++----+-----------------------------------------+-------------------------+-----------------------+---------------+-------------+--------+-------------------------+------------+----------------+------------+
+|rank|route                                    |departure_station        |arrival_station        |trains_operated|late_arrivals|pct_late|avg_delay_late_trains_min|late_over_15|pct_late_over_15|rank_over_15|
++----+-----------------------------------------+-------------------------+-----------------------+---------------+-------------+--------+-------------------------+------------+----------------+------------+
+|1   |MACON LOCHE - PARIS LYON #9              |MACON LOCHE              |PARIS LYON #9          |2534           |775          |30.58   |33.1                     |600         |23.68           |11          |
+|1   |MACON LOCHE - PARIS LYON #6              |MACON LOCHE              |PARIS LYON #6          |2534           |775          |30.58   |33.1                     |600         |23.68           |11          |
+|1   |MACON LOCHE - PARIS LYON #3              |MACON LOCHE              |PARIS LYON #3          |2534           |775          |30.58   |33.1                     |600         |23.68           |11          |
+|1   |MACON LOCHE - PARIS LYON                 |MACON LOCHE              |PARIS LYON             |2534           |775          |30.58   |33.1                     |600         |23.68           |11          |
+|1   |MACON LOCHE - PARIS LYON #5              |MACON LOCHE              |PARIS LYON #5          |2534           |775          |30.58   |33.1                     |600         |23.68           |11          |
+|1   |MACON LOCHE - PARIS LYON #1              |MACON LOCHE              |PARIS LYON #1          |2534           |775          |30.58   |33.1                     |600         |23.68           |11          |
+|1   |MACON LOCHE - PARIS LYON #4              |MACON LOCHE              |PARIS LYON #4          |2534           |775          |30.58   |33.1                     |600         |23.68           |11          |
+|1   |MACON LOCHE - PARIS LYON #7              |MACON LOCHE              |PARIS LYON #7          |2534           |775          |30.58   |33.1                     |600         |23.68           |11          |
+|1   |MACON LOCHE - PARIS LYON #8              |MACON LOCHE              |PARIS LYON #8          |2534           |775          |30.58   |33.1                     |600         |23.68           |11          |
+|1   |MACON LOCHE - PARIS LYON #2              |MACON LOCHE              |PARIS LYON #2          |2534           |775          |30.58   |33.1                     |600         |23.68           |11          |
+|11  |CHAMBERY CHALLES LES EAUX - PARIS LYON #4|CHAMBERY CHALLES LES EAUX|PARIS LYON #4          |2775           |802          |28.90   |35.1                     |661         |23.82           |1           |
+|11  |CHAMBERY CHALLES LES EAUX - PARIS LYON #6|CHAMBERY CHALLES LES EAUX|PARIS LYON #6          |2775           |802          |28.90   |35.1                     |661         |23.82           |1           |
+|11  |CHAMBERY CHALLES LES EAUX - PARIS LYON   |CHAMBERY CHALLES LES EAUX|PARIS LYON             |2775           |802          |28.90   |35.1                     |661         |23.82           |1           |
+|11  |CHAMBERY CHALLES LES EAUX - PARIS LYON #3|CHAMBERY CHALLES LES EAUX|PARIS LYON #3          |2775           |802          |28.90   |35.1                     |661         |23.82           |1           |
+|11  |CHAMBERY CHALLES LES EAUX - PARIS LYON #5|CHAMBERY CHALLES LES EAUX|PARIS LYON #5          |2775           |802          |28.90   |35.1                     |661         |23.82           |1           |
+|11  |CHAMBERY CHALLES LES EAUX - PARIS LYON #7|CHAMBERY CHALLES LES EAUX|PARIS LYON #7          |2775           |802          |28.90   |35.1                     |661         |23.82           |1           |
+|11  |CHAMBERY CHALLES LES EAUX - PARIS LYON #8|CHAMBERY CHALLES LES EAUX|PARIS LYON #8          |2775           |802          |28.90   |35.1                     |661         |23.82           |1           |
+|11  |CHAMBERY CHALLES LES EAUX - PARIS LYON #9|CHAMBERY CHALLES LES EAUX|PARIS LYON #9          |2775           |802          |28.90   |35.1                     |661         |23.82           |1           |
+|11  |CHAMBERY CHALLES LES EAUX - PARIS LYON #1|CHAMBERY CHALLES LES EAUX|PARIS LYON #1          |2775           |802          |28.90   |35.1                     |661         |23.82           |1           |
+|11  |CHAMBERY CHALLES LES EAUX - PARIS LYON #2|CHAMBERY CHALLES LES EAUX|PARIS LYON #2          |2775           |802          |28.90   |35.1                     |661         |23.82           |1           |
+|21  |LYON PART DIEU - MARNE LA VALLEE #5      |LYON PART DIEU           |MARNE LA VALLEE #5     |4143           |1112         |26.84   |33.8                     |774         |18.68           |111         |
+|21  |LYON PART DIEU - MARNE LA VALLEE #7      |LYON PART DIEU           |MARNE LA VALLEE #7     |4143           |1112         |26.84   |33.8                     |774         |18.68           |111         |
+|21  |LYON PART DIEU - MARNE LA VALLEE #6      |LYON PART DIEU           |MARNE LA VALLEE #6     |4143           |1112         |26.84   |33.8                     |774         |18.68           |111         |
+|21  |LYON PART DIEU - MARNE LA VALLEE #3      |LYON PART DIEU           |MARNE LA VALLEE #3     |4143           |1112         |26.84   |33.8                     |774         |18.68           |111         |
+|21  |LYON PART DIEU - MARNE LA VALLEE         |LYON PART DIEU           |MARNE LA VALLEE        |4143           |1112         |26.84   |33.8                     |774         |18.68           |111         |
+|21  |LYON PART DIEU - MARNE LA VALLEE #8      |LYON PART DIEU           |MARNE LA VALLEE #8     |4143           |1112         |26.84   |33.8                     |774         |18.68           |111         |
+|21  |LYON PART DIEU - MARNE LA VALLEE #4      |LYON PART DIEU           |MARNE LA VALLEE #4     |4143           |1112         |26.84   |33.8                     |774         |18.68           |111         |
+|21  |LYON PART DIEU - MARNE LA VALLEE #9      |LYON PART DIEU           |MARNE LA VALLEE #9     |4143           |1112         |26.84   |33.8                     |774         |18.68           |111         |
+|21  |LYON PART DIEU - MARNE LA VALLEE #1      |LYON PART DIEU           |MARNE LA VALLEE #1     |4143           |1112         |26.84   |33.8                     |774         |18.68           |111         |
+|21  |LYON PART DIEU - MARNE LA VALLEE #2      |LYON PART DIEU           |MARNE LA VALLEE #2     |4143           |1112         |26.84   |33.8                     |774         |18.68           |111         |
+|31  |LYON PART DIEU - LILLE                   |LYON PART DIEU           |LILLE                  |4034           |1030         |25.53   |40.9                     |909         |22.53           |31          |
+|31  |LYON PART DIEU - LILLE #7                |LYON PART DIEU           |LILLE #7               |4034           |1030         |25.53   |40.9                     |909         |22.53           |31          |
+|31  |LYON PART DIEU - LILLE #2                |LYON PART DIEU           |LILLE #2               |4034           |1030         |25.53   |40.9                     |909         |22.53           |31          |
+|31  |LYON PART DIEU - LILLE #4                |LYON PART DIEU           |LILLE #4               |4034           |1030         |25.53   |40.9                     |909         |22.53           |31          |
+|31  |LYON PART DIEU - LILLE #5                |LYON PART DIEU           |LILLE #5               |4034           |1030         |25.53   |40.9                     |909         |22.53           |31          |
+|31  |LYON PART DIEU - LILLE #6                |LYON PART DIEU           |LILLE #6               |4034           |1030         |25.53   |40.9                     |909         |22.53           |31          |
+|31  |LYON PART DIEU - LILLE #1                |LYON PART DIEU           |LILLE #1               |4034           |1030         |25.53   |40.9                     |909         |22.53           |31          |
+|31  |LYON PART DIEU - LILLE #9                |LYON PART DIEU           |LILLE #9               |4034           |1030         |25.53   |40.9                     |909         |22.53           |31          |
+|31  |LYON PART DIEU - LILLE #3                |LYON PART DIEU           |LILLE #3               |4034           |1030         |25.53   |40.9                     |909         |22.53           |31          |
+|31  |LYON PART DIEU - LILLE #8                |LYON PART DIEU           |LILLE #8               |4034           |1030         |25.53   |40.9                     |909         |22.53           |31          |
+|41  |LYON PART DIEU - MONTPELLIER #5          |LYON PART DIEU           |MONTPELLIER #5         |3242           |766          |23.63   |36.3                     |565         |17.43           |131         |
+|41  |LYON PART DIEU - MONTPELLIER             |LYON PART DIEU           |MONTPELLIER            |3242           |766          |23.63   |36.3                     |565         |17.43           |131         |
+|41  |LYON PART DIEU - MONTPELLIER #2          |LYON PART DIEU           |MONTPELLIER #2         |3242           |766          |23.63   |36.3                     |565         |17.43           |131         |
+|41  |LYON PART DIEU - MONTPELLIER #8          |LYON PART DIEU           |MONTPELLIER #8         |3242           |766          |23.63   |36.3                     |565         |17.43           |131         |
+|41  |LYON PART DIEU - MONTPELLIER #4          |LYON PART DIEU           |MONTPELLIER #4         |3242           |766          |23.63   |36.3                     |565         |17.43           |131         |
+|41  |LYON PART DIEU - MONTPELLIER #1          |LYON PART DIEU           |MONTPELLIER #1         |3242           |766          |23.63   |36.3                     |565         |17.43           |131         |
+|41  |LYON PART DIEU - MONTPELLIER #6          |LYON PART DIEU           |MONTPELLIER #6         |3242           |766          |23.63   |36.3                     |565         |17.43           |131         |
+|41  |LYON PART DIEU - MONTPELLIER #3          |LYON PART DIEU           |MONTPELLIER #3         |3242           |766          |23.63   |36.3                     |565         |17.43           |131         |
+|41  |LYON PART DIEU - MONTPELLIER #7          |LYON PART DIEU           |MONTPELLIER #7         |3242           |766          |23.63   |36.3                     |565         |17.43           |131         |
+|41  |LYON PART DIEU - MONTPELLIER #9          |LYON PART DIEU           |MONTPELLIER #9         |3242           |766          |23.63   |36.3                     |565         |17.43           |131         |
+|51  |LYON PART DIEU - MARSEILLE ST CHARLES #7 |LYON PART DIEU           |MARSEILLE ST CHARLES #7|5722           |1350         |23.59   |40.0                     |1091        |19.07           |91          |
+|51  |LYON PART DIEU - MARSEILLE ST CHARLES #6 |LYON PART DIEU           |MARSEILLE ST CHARLES #6|5722           |1350         |23.59   |40.0                     |1091        |19.07           |91          |
+|51  |LYON PART DIEU - MARSEILLE ST CHARLES #1 |LYON PART DIEU           |MARSEILLE ST CHARLES #1|5722           |1350         |23.59   |40.0                     |1091        |19.07           |91          |
+|51  |LYON PART DIEU - MARSEILLE ST CHARLES #8 |LYON PART DIEU           |MARSEILLE ST CHARLES #8|5722           |1350         |23.59   |40.0                     |1091        |19.07           |91          |
+|51  |LYON PART DIEU - MARSEILLE ST CHARLES #9 |LYON PART DIEU           |MARSEILLE ST CHARLES #9|5722           |1350         |23.59   |40.0                     |1091        |19.07           |91          |
+|51  |LYON PART DIEU - MARSEILLE ST CHARLES #4 |LYON PART DIEU           |MARSEILLE ST CHARLES #4|5722           |1350         |23.59   |40.0                     |1091        |19.07           |91          |
+|51  |LYON PART DIEU - MARSEILLE ST CHARLES #5 |LYON PART DIEU           |MARSEILLE ST CHARLES #5|5722           |1350         |23.59   |40.0                     |1091        |19.07           |91          |
+|51  |LYON PART DIEU - MARSEILLE ST CHARLES #3 |LYON PART DIEU           |MARSEILLE ST CHARLES #3|5722           |1350         |23.59   |40.0                     |1091        |19.07           |91          |
+|51  |LYON PART DIEU - MARSEILLE ST CHARLES #2 |LYON PART DIEU           |MARSEILLE ST CHARLES #2|5722           |1350         |23.59   |40.0                     |1091        |19.07           |91          |
+|51  |LYON PART DIEU - MARSEILLE ST CHARLES    |LYON PART DIEU           |MARSEILLE ST CHARLES   |5722           |1350         |23.59   |40.0                     |1091        |19.07           |91          |
++----+-----------------------------------------+-------------------------+-----------------------+---------------+-------------+--------+-------------------------+------------+----------------+------------+
+only showing top 60 rows
+15:05:31.467 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:31.468 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:31.469 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:31.469 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:31.901 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:31.902 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:31.921 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:31.922 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:32.072 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:32.073 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:32.074 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:32.074 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+uniform 15-min threshold: 0/10 of the official top 10 stay in the top 10; Spearman(rank, rank_over_15) = 0.684 over 1040 routes
+
+=== gold/departure_stations_2025
++------------------------------+---------------+-------------+--------+--------------------+------------+--------------------------------------------------+
+|departure_station             |trains_operated|late_arrivals|pct_late|total_voyageurs_2025|match_method|matched_stations                                  |
++------------------------------+---------------+-------------+--------+--------------------+------------+--------------------------------------------------+
+|MACON LOCHE                   |25340          |7750         |30.58   |463286              |manual      |Mâcon Loché TGV                                   |
+|CHAMBERY CHALLES LES EAUX     |27750          |8020         |28.90   |6073015             |auto        |Chambéry - Challes-les-Eaux                       |
+|ARRAS                         |56120          |12790        |22.79   |5077099             |auto        |Arras                                             |
+|ANNECY                        |17380          |3940         |22.67   |3884763             |auto        |Annecy                                            |
+|MARNE LA VALLEE               |78980          |17880        |22.64   |4240650             |manual      |Marne-la-Vallée Chessy                            |
+|DOUAI                         |18820          |4020         |21.36   |4220794             |auto        |Douai                                             |
+|TOULON                        |32110          |6860         |21.36   |5768802             |auto        |Toulon                                            |
+|NICE VILLE                    |26040          |5560         |21.35   |12088273            |manual      |Nice                                              |
+|LYON PART DIEU                |260410         |53500        |20.54   |47278206            |auto        |Lyon Part Dieu                                    |
+|NIMES                         |25600          |5080         |19.84   |5045729             |auto        |Nîmes                                             |
+|VALENCE ALIXAN TGV            |45600          |8840         |19.39   |3431480             |manual      |Valence TGV Rhône-Alpes Sud                       |
+|LE MANS                       |54110          |10340        |19.11   |6530247             |auto        |Le Mans                                           |
+|ST PIERRE DES CORPS           |53010          |10110        |19.07   |4525655             |auto        |Saint-Pierre-des-Corps                            |
+|AVIGNON TGV                   |56990          |10660        |18.71   |4576714             |auto        |Avignon TGV                                       |
+|LILLE                         |142670         |26020        |18.24   |33824620            |manual      |Lille Europe + Lille Flandres                     |
+|TOULOUSE MATABIAU             |23740          |4180         |17.61   |14933345            |auto        |Toulouse Matabiau                                 |
+|PERPIGNAN                     |26330          |4580         |17.39   |2035700             |auto        |Perpignan                                         |
+|BARCELONA                     |1900           |330          |17.37   |NULL                |unmatched   |NULL                                              |
+|LE CREUSOT MONTCEAU MONTCHANIN|25920          |4480         |17.28   |661251              |manual      |Le Creusot - Montceau-les-Mines - Montchanin TGV  |
+|STRASBOURG                    |73800          |12580        |17.05   |27634507            |auto        |Strasbourg                                        |
+|GRENOBLE                      |23710          |4040         |17.04   |9258286             |auto        |Grenoble                                          |
+|TOURS                         |17760          |3020         |17.00   |6383565             |auto        |Tours                                             |
+|POITIERS                      |54180          |9150         |16.89   |3798568             |auto        |Poitiers                                          |
+|SAINT ETIENNE CHATEAUCREUX    |13560          |2270         |16.74   |6054642             |auto        |Saint-Étienne Châteaucreux                        |
+|MONTPELLIER                   |47170          |7830         |16.60   |10478523            |manual      |Montpellier Saint-Roch + Montpellier Sud de France|
+|BORDEAUX ST JEAN              |126880         |20860        |16.44   |23988186            |auto        |Bordeaux Saint-Jean                               |
+|METZ                          |35660          |5860         |16.43   |10966136            |auto        |Metz                                              |
+|MARSEILLE ST CHARLES          |181100         |29210        |16.13   |19793826            |auto        |Marseille Saint-Charles                           |
+|LAVAL                         |27740          |4200         |15.14   |1917111             |auto        |Laval                                             |
+|VANNES                        |33550          |5070         |15.11   |2511276             |auto        |Vannes                                            |
+|ANGOULEME                     |36680          |5510         |15.02   |2343703             |auto        |Angoulême                                         |
+|RENNES                        |105500         |15590        |14.78   |17209225            |auto        |Rennes                                            |
+|AIX EN PROVENCE TGV           |54870          |7960         |14.51   |4040747             |auto        |Aix-en-Provence TGV                               |
+|ANGERS SAINT LAUD             |63970          |9220         |14.41   |8291367             |auto        |Angers Saint-Laud                                 |
+|DUNKERQUE                     |18880          |2710         |14.35   |2408346             |auto        |Dunkerque                                         |
+|BELLEGARDE (AIN)              |23960          |3180         |13.27   |2634568             |manual      |Bellegarde-sur-Valserine                          |
+|PARIS LYON                    |696900         |88980        |12.77   |122546761           |manual      |Paris Gare de Lyon                                |
+|PARIS NORD                    |163010         |20710        |12.70   |263160032           |manual      |Paris Gare du Nord                                |
+|NANTES                        |81080          |9960         |12.28   |20488073            |auto        |Nantes                                            |
+|ST MALO                       |12170          |1440         |11.83   |1958835             |auto        |Saint-Malo                                        |
+|MULHOUSE VILLE                |30930          |3550         |11.48   |7953570             |manual      |Mulhouse                                          |
+|DIJON VILLE                   |40140          |4540         |11.31   |8520421             |manual      |Dijon                                             |
+|PARIS MONTPARNASSE            |768660         |86170        |11.21   |70170177            |auto        |Paris Montparnasse                                |
+|PARIS EST                     |159620         |17560        |11.00   |43352080            |auto        |Paris Est                                         |
+|QUIMPER                       |31120          |3380         |10.86   |1801459             |auto        |Quimper                                           |
+|TOURCOING                     |3200           |340          |10.63   |727242              |auto        |Tourcoing                                         |
+|LA ROCHELLE VILLE             |25760          |2690         |10.44   |3225745             |manual      |La Rochelle                                       |
+|BESANCON FRANCHE COMTE TGV    |19950          |2020         |10.13   |700755              |auto        |Besançon Franche-Comté TGV                        |
+|NANCY                         |32800          |3190         |9.73    |10043456            |auto        |Nancy                                             |
+|BREST                         |33310          |2880         |8.65    |2785583             |auto        |Brest                                             |
+|REIMS                         |26180          |2180         |8.33    |5345529             |auto        |Reims                                             |
++------------------------------+---------------+-------------+--------+--------------------+------------+--------------------------------------------------+
+
+n = 50 stations, t critical (two-sided 5%, 48 degrees of freedom) = 2.0106
+
+=== gold/traffic_delay_correlation_2025
+15:05:42.396 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:42.414 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:42.422 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:42.422 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:42.714 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:42.715 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:42.718 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:42.719 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:43.358 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:43.359 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:43.362 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:43.362 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:43.530 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:43.530 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:43.533 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:43.533 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
++----------+-------+---------+------------------------+--------+----------+-------------------------+-------------------+---------------+
+|n_stations|pearson|t_pearson|significant_5pct_pearson|spearman|t_spearman|significant_5pct_spearman|pearson_log_traffic|t_critical_5pct|
++----------+-------+---------+------------------------+--------+----------+-------------------------+-------------------+---------------+
+|50        |-0.165 |-1.16    |false                   |0.007   |0.05      |false                    |-0.124             |2.0106         |
++----------+-------+---------+------------------------+--------+----------+-------------------------+-------------------+---------------+
+
+15:05:44.368 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:44.368 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:44.371 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:44.372 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:44.619 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:44.620 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:44.624 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:44.624 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:45.261 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:45.262 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:45.266 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:45.267 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:45.665 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:45.666 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:45.669 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:05:45.670 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+SPARK_SUBMIT_SECONDS=62.68
+job spark-scale-gold-x10: submit 62.68s, total 78.4s, peak 828 MiB (9 samples), OOMKilled: no (reason: Completed, exit 0)
+=== scale x10: DuckDB (this pod): gold tables against the project tables
 true
-year|trains_operated|late_arrivals
+SCALE CORRELATION n/pearson/spearman 1x: 49/-0.178/-0.039, x10: 50/-0.165/0.007 (more stations reach 500 trains, r changes)
+SCALE CHECK yearly_punctuality: OK (27 rows compared)
+SCALE CHECK routes_2025 (N x 104 routes): OK (1040 rows compared)
+SCALE CHECK departure_stations_2025: OK (51 rows compared)
+SCALE CHECK silver_and_quarantine_rows: OK (2 rows compared)
+SCALE CHECK correlation: OK (1 rows compared)
+SCALE CHECKS OK x10 (5 checks)
+=== scale x10: DuckDB recomputes the whole yearly table from the raw x10 file
+true
+2018|3830530|681990
+2019|3688350|510120
+2020|2505840|310790
+2021|3665680|413410
+2022|4308430|617390
+2023|4300620|631190
+2024|4399920|602180
+2025|4346240|654120
+2026|3184730|596380
+DUCKDB SCALE CHECK OK: 27 yearly rows recomputed from the raw file, same as the Spark gold table
+duckdb on the raw x10 file (29433848 bytes): 2.3s, whole yearly table recomputed and compared
+=== scale x100: build the scaled bronze file and upload it to s3://user-b-assouline-ece/scale_x100/bronze
+upload of the x100 file: 21.0s, 1290700 rows, 295843478 bytes (282.1 MiB)
+=== scale x100: Spark Job silver (S3_PREFIX=scale_x100)
+secret/project-s3 unchanged
+configmap/project-config configured
+job.batch/spark-scale-silver-x100 created
+image id: docker.io/inseefrlab/onyxia-vscode-pyspark@sha256:74f24c7ceb55b144b084bb3f22e032ec9df139a3e19c73f53a86461fcade6be6
+commit 3e79066 | Thu Dec 10 03:15:41 PM UTC 2026 | namespace user-b-assouline-ece
+WARNING: Using incubator modules: jdk.incubator.vector
+BOM check: first 3 bytes of the file = efbbbf (efbbbf = UTF-8 BOM)
+15:16:00.732 [Thread-4] WARN  org.apache.spark.util.SparkStringUtils - Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+BOM check: rows with an unparseable month = 0 (0 means the first column is read correctly despite the BOM)
+
+=== departure_station_traffic_2025
++------------------------------+--------------------------------------------------+------------+--------------------+
+|aqst_station                  |matched_stations                                  |match_method|total_voyageurs_2025|
++------------------------------+--------------------------------------------------+------------+--------------------+
+|AIX EN PROVENCE TGV           |Aix-en-Provence TGV                               |auto        |4040747             |
+|ANGERS SAINT LAUD             |Angers Saint-Laud                                 |auto        |8291367             |
+|ANGOULEME                     |Angoulême                                         |auto        |2343703             |
+|ANNECY                        |Annecy                                            |auto        |3884763             |
+|ARRAS                         |Arras                                             |auto        |5077099             |
+|AVIGNON TGV                   |Avignon TGV                                       |auto        |4576714             |
+|BESANCON FRANCHE COMTE TGV    |Besançon Franche-Comté TGV                        |auto        |700755              |
+|BORDEAUX ST JEAN              |Bordeaux Saint-Jean                               |auto        |23988186            |
+|BREST                         |Brest                                             |auto        |2785583             |
+|CHAMBERY CHALLES LES EAUX     |Chambéry - Challes-les-Eaux                       |auto        |6073015             |
+|DOUAI                         |Douai                                             |auto        |4220794             |
+|DUNKERQUE                     |Dunkerque                                         |auto        |2408346             |
+|GRENOBLE                      |Grenoble                                          |auto        |9258286             |
+|LAVAL                         |Laval                                             |auto        |1917111             |
+|LE MANS                       |Le Mans                                           |auto        |6530247             |
+|LYON PART DIEU                |Lyon Part Dieu                                    |auto        |47278206            |
+|MARSEILLE ST CHARLES          |Marseille Saint-Charles                           |auto        |19793826            |
+|METZ                          |Metz                                              |auto        |10966136            |
+|NANCY                         |Nancy                                             |auto        |10043456            |
+|NANTES                        |Nantes                                            |auto        |20488073            |
+|NIMES                         |Nîmes                                             |auto        |5045729             |
+|PARIS EST                     |Paris Est                                         |auto        |43352080            |
+|PARIS MONTPARNASSE            |Paris Montparnasse                                |auto        |70170177            |
+|PERPIGNAN                     |Perpignan                                         |auto        |2035700             |
+|POITIERS                      |Poitiers                                          |auto        |3798568             |
+|QUIMPER                       |Quimper                                           |auto        |1801459             |
+|REIMS                         |Reims                                             |auto        |5345529             |
+|RENNES                        |Rennes                                            |auto        |17209225            |
+|SAINT ETIENNE CHATEAUCREUX    |Saint-Étienne Châteaucreux                        |auto        |6054642             |
+|ST MALO                       |Saint-Malo                                        |auto        |1958835             |
+|ST PIERRE DES CORPS           |Saint-Pierre-des-Corps                            |auto        |4525655             |
+|STRASBOURG                    |Strasbourg                                        |auto        |27634507            |
+|TOULON                        |Toulon                                            |auto        |5768802             |
+|TOULOUSE MATABIAU             |Toulouse Matabiau                                 |auto        |14933345            |
+|TOURCOING                     |Tourcoing                                         |auto        |727242              |
+|TOURS                         |Tours                                             |auto        |6383565             |
+|VANNES                        |Vannes                                            |auto        |2511276             |
+|BELLEGARDE (AIN)              |Bellegarde-sur-Valserine                          |manual      |2634568             |
+|DIJON VILLE                   |Dijon                                             |manual      |8520421             |
+|LA ROCHELLE VILLE             |La Rochelle                                       |manual      |3225745             |
+|LE CREUSOT MONTCEAU MONTCHANIN|Le Creusot - Montceau-les-Mines - Montchanin TGV  |manual      |661251              |
+|LILLE                         |Lille Europe + Lille Flandres                     |manual      |33824620            |
+|MACON LOCHE                   |Mâcon Loché TGV                                   |manual      |463286              |
+|MARNE LA VALLEE               |Marne-la-Vallée Chessy                            |manual      |4240650             |
+|MONTPELLIER                   |Montpellier Saint-Roch + Montpellier Sud de France|manual      |10478523            |
+|MULHOUSE VILLE                |Mulhouse                                          |manual      |7953570             |
+|NICE VILLE                    |Nice                                              |manual      |12088273            |
+|PARIS LYON                    |Paris Gare de Lyon                                |manual      |122546761           |
+|PARIS NORD                    |Paris Gare du Nord                                |manual      |263160032           |
+|VALENCE ALIXAN TGV            |Valence TGV Rhône-Alpes Sud                       |manual      |3431480             |
+|BARCELONA                     |NULL                                              |unmatched   |NULL                |
++------------------------------+--------------------------------------------------+------------+--------------------+
+
+
+=== Data quality summary
++-----------------------------------------------------------+---------+-------------------+-------------------------------------------------------+
+|rule                                                       |rows_read|rows_kept_in_silver|action                                                 |
++-----------------------------------------------------------+---------+-------------------+-------------------------------------------------------+
+|rows_read                                                  |1290700  |NULL               |none                                                   |
+|unparseable_month                                          |0        |NULL               |none expected (check of the BOM and of the date format)|
+|parse_failures:duree_moyenne                               |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:nb_train_prevu                              |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:nb_annulation                               |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:nb_train_depart_retard                      |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:retard_moyen_depart                         |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:retard_moyen_tous_trains_depart             |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:nb_train_retard_arrivee                     |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:retard_moyen_arrivee                        |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:retard_moyen_tous_trains_arrivee            |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:nb_train_retard_sup_15                      |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:retard_moyen_trains_retard_sup15            |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:nb_train_retard_sup_30                      |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:nb_train_retard_sup_60                      |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:prct_cause_externe                          |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:prct_cause_infra                            |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:prct_cause_gestion_trafic                   |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:prct_cause_materiel_roulant                 |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:prct_cause_gestion_gare                     |0        |NULL               |none expected: a non-empty text that is not a number   |
+|parse_failures:prct_cause_prise_en_charge_voyageurs        |0        |NULL               |none expected: a non-empty text that is not a number   |
+|duplicate_key (month, service, departure, arrival)         |0        |0                  |removed (row_number, rule above)                       |
+|silver_rows_written                                        |1290700  |1283400            |silver/regularite_tgv partitioned by year              |
+|quarantined_rows_total (distinct rows, first rule wins)    |7300     |0                  |written to quarantine/regularite_tgv                   |
+|null_counts (scheduled, cancelled or late arrivals is null)|0        |0                  |quarantine                                             |
+|no_scheduled_train (trains_scheduled = 0)                  |7300     |0                  |quarantine                                             |
+|cancellations_exceed_scheduled                             |6300     |0                  |quarantine                                             |
+|late_arrivals_exceed_operated                              |6300     |0                  |quarantine                                             |
+|dq_causes_not_100 (|sum of 6 causes - 100| > 1)            |28100    |20800              |kept, flag column                                      |
+|dq_negative_mean_delay (avg_delay_arrival_late_min < 0)    |200      |200                |kept, flag column                                      |
+|dq_zero_duration (avg_duration_min <= 0)                   |7300     |0                  |kept, flag column                                      |
+|dq_late15_gt_late (late_over_15 > trains_late_arrival)     |3100     |3100               |kept, flag column                                      |
+|stations_written                                           |2998     |NULL               |silver/stations                                        |
+|station_match_auto (2025 national departure stations)      |37       |NULL               |silver/departure_station_traffic_2025                  |
+|station_match_manual (2025 national departure stations)    |13       |NULL               |silver/departure_station_traffic_2025                  |
+|station_match_unmatched (2025 national departure stations) |1        |NULL               |silver/departure_station_traffic_2025                  |
++-----------------------------------------------------------+---------+-------------------+-------------------------------------------------------+
+
+SPARK_SUBMIT_SECONDS=166.94
+job spark-scale-silver-x100: submit 166.94s, total 722.6s, peak 1603 MiB (31 samples), OOMKilled: no (reason: Completed, exit 0)
+=== scale x100: Spark Job gold
+secret/project-s3 unchanged
+configmap/project-config unchanged
+job.batch/spark-scale-gold-x100 created
+image id: docker.io/inseefrlab/onyxia-vscode-pyspark@sha256:74f24c7ceb55b144b084bb3f22e032ec9df139a3e19c73f53a86461fcade6be6
+commit 3e79066 | Thu Dec 10 03:18:41 PM UTC 2026 | namespace user-b-assouline-ece
+WARNING: Using incubator modules: jdk.incubator.vector
+15:19:02.793 [Thread-4] WARN  org.apache.spark.util.SparkStringUtils - Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+
+=== gold/yearly_punctuality
++----+-------------+-------------+----------------+---------------+-------------+--------+-------------+-------------+------------+------------+------------+--------------+--------------------+------------------------+-------------------+------------------------+------------------------+
+|year|service      |complete_year|trains_scheduled|trains_operated|late_arrivals|pct_late|cancellations|pct_cancelled|late_over_15|late_over_30|late_over_60|cause_external|cause_infrastructure|cause_traffic_management|cause_rolling_stock|cause_station_management|cause_passenger_handling|
++----+-------------+-------------+----------------+---------------+-------------+--------+-------------+-------------+------------+------------+------------+--------------+--------------------+------------------------+-------------------+------------------------+------------------------+
+|2018|All          |true         |41465300        |38305300       |6819900      |17.80   |3160000      |7.62         |4655700     |2135100     |748500      |26.07         |23.53               |21.17                   |20.42              |5.4                     |3.41                    |
+|2019|All          |true         |37879000        |36883500       |5101200      |13.83   |995500       |2.63         |3532600     |1653000     |628900      |25.06         |23.69               |23.23                   |17.97              |6.31                    |3.73                    |
+|2020|All          |true         |26385300        |25058400       |3107900      |12.40   |1326900      |5.03         |2056300     |922600      |292200      |25.26         |30.02               |19.42                   |15.88              |6.35                    |3.07                    |
+|2021|All          |true         |38308700        |36656800       |4134100      |11.28   |1651900      |4.31         |3039600     |1502800     |536200      |25.23         |19.08               |15.19                   |16.16              |8.63                    |15.72                   |
+|2022|All          |true         |43770500        |43084300       |6173900      |14.33   |686200       |1.57         |4543200     |2223200     |824500      |18.74         |17.99               |22.67                   |21.36              |8.49                    |10.75                   |
+|2023|All          |true         |44554400        |43006200       |6311900      |14.68   |1548200      |3.47         |4641000     |2304800     |918300      |16.58         |20.88               |23.2                    |20.32              |9.62                    |9.41                    |
+|2024|All          |true         |44487800        |43999200       |6021800      |13.69   |488600       |1.10         |4312400     |2055600     |802700      |17.13         |22.17               |23.65                   |18.17              |9.04                    |9.85                    |
+|2025|All          |true         |43797400        |43462400       |6541200      |15.05   |335000       |0.76         |4919300     |1992800     |1342900     |19.76         |21.01               |24.53                   |17.68              |9.02                    |8.0                     |
+|2026|All          |false        |32285300        |31847300       |5963800      |18.73   |438000       |1.36         |4570400     |2413000     |992800      |29.75         |10.83               |11.36                   |20.5               |19.14                   |8.42                    |
+|2018|International|true         |2324100         |2199200        |412500       |18.76   |124900       |5.37         |375600      |183700      |61600       |29.0          |17.85               |22.33                   |22.66              |5.27                    |2.88                    |
+|2019|International|true         |2253800         |2207000        |321600       |14.57   |46800        |2.08         |308300      |144600      |53100       |23.65         |19.86               |28.05                   |19.12              |6.22                    |3.1                     |
+|2020|International|true         |1370900         |1309900        |165500       |12.63   |61000        |4.45         |157500      |74200       |22900       |21.69         |30.47               |22.17                   |17.64              |5.65                    |2.39                    |
+|2021|International|true         |1715600         |1670700        |171500       |10.27   |44900        |2.62         |171500      |74200       |23500       |28.68         |17.19               |22.8                    |17.63              |7.39                    |6.31                    |
+|2022|International|true         |2220000         |2179100        |352200       |16.16   |40900        |1.84         |352200      |162700      |53200       |17.21         |14.99               |35.62                   |20.83              |5.88                    |5.45                    |
+|2023|International|true         |2277000         |2177100        |331000       |15.20   |99900        |4.39         |331000      |155900      |52400       |15.63         |15.94               |39.39                   |17.18              |7.14                    |4.72                    |
+|2024|International|true         |2132300         |2062900        |250700       |12.15   |69400        |3.25         |250700      |114800      |34000       |19.54         |20.85               |27.08                   |17.91              |7.6                     |7.01                    |
+|2025|International|true         |2883700         |2836200        |513300       |18.10   |47500        |1.65         |490500      |196800      |103900      |32.57         |17.97               |23.18                   |14.48              |7.05                    |4.75                    |
+|2026|International|false        |1466500         |1435900        |336900       |23.46   |30600        |2.09         |336900      |162100      |57500       |41.29         |7.2                 |25.16                   |13.83              |9.55                    |2.97                    |
+|2018|National     |true         |39141200        |36106100       |6407400      |17.75   |3035100      |7.75         |4280100     |1951400     |686900      |25.97         |23.73               |21.13                   |20.34              |5.41                    |3.43                    |
+|2019|National     |true         |35625200        |34676500       |4779600      |13.78   |948700       |2.66         |3224300     |1508400     |575800      |25.15         |23.95               |22.91                   |17.9               |6.32                    |3.78                    |
+|2020|National     |true         |25014400        |23748500       |2942400      |12.39   |1265900      |5.06         |1898800     |848400      |269300      |25.46         |29.99               |19.27                   |15.78              |6.39                    |3.11                    |
+|2021|National     |true         |36593100        |34986100       |3962600      |11.33   |1607000      |4.39         |2868100     |1428600     |512700      |25.08         |19.16               |14.86                   |16.1               |8.68                    |16.12                   |
+|2022|National     |true         |41550500        |40905200       |5821700      |14.23   |645300       |1.55         |4191000     |2060500     |771300      |18.84         |18.17               |21.89                   |21.39              |8.65                    |11.07                   |
+|2023|National     |true         |42277400        |40829100       |5980900      |14.65   |1448300      |3.43         |4310000     |2148900     |865900      |16.63         |21.15               |22.3                    |20.5               |9.75                    |9.67                    |
+|2024|National     |true         |42355500        |41936300       |5771100      |13.76   |419200       |0.99         |4061700     |1940800     |768700      |17.02         |22.22               |23.5                    |18.18              |9.1                     |9.97                    |
+|2025|National     |true         |40913700        |40626200       |6027900      |14.84   |287500       |0.70         |4428800     |1796000     |1239000     |18.67         |21.27               |24.65                   |17.96              |9.18                    |8.28                    |
+|2026|National     |false        |30818800        |30411400       |5626900      |18.50   |407400       |1.32         |4233500     |2250900     |935300      |29.06         |11.05               |10.53                   |20.9               |19.72                   |8.74                    |
++----+-------------+-------------+----------------+---------------+-------------+--------+-------------+-------------+------------+------------+------------+--------------+--------------------+------------------------+-------------------+------------------------+------------------------+
+
+
+=== gold/routes_2025
+15:19:32.591 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:32.597 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:32.598 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:32.601 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:32.602 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:33.774 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:33.775 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:33.779 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:33.779 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:34.479 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:34.480 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:34.482 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:34.483 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
++----+----------------------------+-----------------+---------------+---------------+-------------+--------+-------------------------+------------+----------------+------------+
+|rank|route                       |departure_station|arrival_station|trains_operated|late_arrivals|pct_late|avg_delay_late_trains_min|late_over_15|pct_late_over_15|rank_over_15|
++----+----------------------------+-----------------+---------------+---------------+-------------+--------+-------------------------+------------+----------------+------------+
+|1   |MACON LOCHE - PARIS LYON #72|MACON LOCHE      |PARIS LYON #72 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #68|MACON LOCHE      |PARIS LYON #68 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #88|MACON LOCHE      |PARIS LYON #88 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #40|MACON LOCHE      |PARIS LYON #40 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #27|MACON LOCHE      |PARIS LYON #27 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #9 |MACON LOCHE      |PARIS LYON #9  |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #65|MACON LOCHE      |PARIS LYON #65 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #22|MACON LOCHE      |PARIS LYON #22 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #36|MACON LOCHE      |PARIS LYON #36 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #89|MACON LOCHE      |PARIS LYON #89 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #20|MACON LOCHE      |PARIS LYON #20 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #35|MACON LOCHE      |PARIS LYON #35 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #6 |MACON LOCHE      |PARIS LYON #6  |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #23|MACON LOCHE      |PARIS LYON #23 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #12|MACON LOCHE      |PARIS LYON #12 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #31|MACON LOCHE      |PARIS LYON #31 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #14|MACON LOCHE      |PARIS LYON #14 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #94|MACON LOCHE      |PARIS LYON #94 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #11|MACON LOCHE      |PARIS LYON #11 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #91|MACON LOCHE      |PARIS LYON #91 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #62|MACON LOCHE      |PARIS LYON #62 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #3 |MACON LOCHE      |PARIS LYON #3  |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #26|MACON LOCHE      |PARIS LYON #26 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #85|MACON LOCHE      |PARIS LYON #85 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON    |MACON LOCHE      |PARIS LYON     |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #93|MACON LOCHE      |PARIS LYON #93 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #49|MACON LOCHE      |PARIS LYON #49 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #95|MACON LOCHE      |PARIS LYON #95 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #57|MACON LOCHE      |PARIS LYON #57 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #77|MACON LOCHE      |PARIS LYON #77 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #92|MACON LOCHE      |PARIS LYON #92 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #76|MACON LOCHE      |PARIS LYON #76 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #54|MACON LOCHE      |PARIS LYON #54 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #79|MACON LOCHE      |PARIS LYON #79 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #50|MACON LOCHE      |PARIS LYON #50 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #53|MACON LOCHE      |PARIS LYON #53 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #41|MACON LOCHE      |PARIS LYON #41 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #75|MACON LOCHE      |PARIS LYON #75 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #34|MACON LOCHE      |PARIS LYON #34 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #69|MACON LOCHE      |PARIS LYON #69 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #84|MACON LOCHE      |PARIS LYON #84 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #86|MACON LOCHE      |PARIS LYON #86 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #55|MACON LOCHE      |PARIS LYON #55 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #13|MACON LOCHE      |PARIS LYON #13 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #48|MACON LOCHE      |PARIS LYON #48 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #61|MACON LOCHE      |PARIS LYON #61 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #98|MACON LOCHE      |PARIS LYON #98 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #1 |MACON LOCHE      |PARIS LYON #1  |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #32|MACON LOCHE      |PARIS LYON #32 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #5 |MACON LOCHE      |PARIS LYON #5  |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #83|MACON LOCHE      |PARIS LYON #83 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #29|MACON LOCHE      |PARIS LYON #29 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #66|MACON LOCHE      |PARIS LYON #66 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #24|MACON LOCHE      |PARIS LYON #24 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #58|MACON LOCHE      |PARIS LYON #58 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #52|MACON LOCHE      |PARIS LYON #52 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #19|MACON LOCHE      |PARIS LYON #19 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #30|MACON LOCHE      |PARIS LYON #30 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #47|MACON LOCHE      |PARIS LYON #47 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
+|1   |MACON LOCHE - PARIS LYON #44|MACON LOCHE      |PARIS LYON #44 |2534           |775          |30.58   |33.1                     |600         |23.68           |101         |
++----+----------------------------+-----------------+---------------+---------------+-------------+--------+-------------------------+------------+----------------+------------+
+only showing top 60 rows
+15:19:36.161 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:36.161 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:36.164 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:36.164 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:36.790 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:36.791 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:36.793 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:36.794 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:37.075 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:37.075 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:37.077 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:37.078 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+uniform 15-min threshold: 0/100 of the official top 10 stay in the top 10; Spearman(rank, rank_over_15) = 0.684 over 10400 routes
+
+=== gold/departure_stations_2025
++------------------------------+---------------+-------------+--------+--------------------+------------+--------------------------------------------------+
+|departure_station             |trains_operated|late_arrivals|pct_late|total_voyageurs_2025|match_method|matched_stations                                  |
++------------------------------+---------------+-------------+--------+--------------------+------------+--------------------------------------------------+
+|MACON LOCHE                   |253400         |77500        |30.58   |463286              |manual      |Mâcon Loché TGV                                   |
+|CHAMBERY CHALLES LES EAUX     |277500         |80200        |28.90   |6073015             |auto        |Chambéry - Challes-les-Eaux                       |
+|ARRAS                         |561200         |127900       |22.79   |5077099             |auto        |Arras                                             |
+|ANNECY                        |173800         |39400        |22.67   |3884763             |auto        |Annecy                                            |
+|MARNE LA VALLEE               |789800         |178800       |22.64   |4240650             |manual      |Marne-la-Vallée Chessy                            |
+|DOUAI                         |188200         |40200        |21.36   |4220794             |auto        |Douai                                             |
+|TOULON                        |321100         |68600        |21.36   |5768802             |auto        |Toulon                                            |
+|NICE VILLE                    |260400         |55600        |21.35   |12088273            |manual      |Nice                                              |
+|LYON PART DIEU                |2604100        |535000       |20.54   |47278206            |auto        |Lyon Part Dieu                                    |
+|NIMES                         |256000         |50800        |19.84   |5045729             |auto        |Nîmes                                             |
+|VALENCE ALIXAN TGV            |456000         |88400        |19.39   |3431480             |manual      |Valence TGV Rhône-Alpes Sud                       |
+|LE MANS                       |541100         |103400       |19.11   |6530247             |auto        |Le Mans                                           |
+|ST PIERRE DES CORPS           |530100         |101100       |19.07   |4525655             |auto        |Saint-Pierre-des-Corps                            |
+|AVIGNON TGV                   |569900         |106600       |18.71   |4576714             |auto        |Avignon TGV                                       |
+|LILLE                         |1426700        |260200       |18.24   |33824620            |manual      |Lille Europe + Lille Flandres                     |
+|TOULOUSE MATABIAU             |237400         |41800        |17.61   |14933345            |auto        |Toulouse Matabiau                                 |
+|PERPIGNAN                     |263300         |45800        |17.39   |2035700             |auto        |Perpignan                                         |
+|BARCELONA                     |19000          |3300         |17.37   |NULL                |unmatched   |NULL                                              |
+|LE CREUSOT MONTCEAU MONTCHANIN|259200         |44800        |17.28   |661251              |manual      |Le Creusot - Montceau-les-Mines - Montchanin TGV  |
+|STRASBOURG                    |738000         |125800       |17.05   |27634507            |auto        |Strasbourg                                        |
+|GRENOBLE                      |237100         |40400        |17.04   |9258286             |auto        |Grenoble                                          |
+|TOURS                         |177600         |30200        |17.00   |6383565             |auto        |Tours                                             |
+|POITIERS                      |541800         |91500        |16.89   |3798568             |auto        |Poitiers                                          |
+|SAINT ETIENNE CHATEAUCREUX    |135600         |22700        |16.74   |6054642             |auto        |Saint-Étienne Châteaucreux                        |
+|MONTPELLIER                   |471700         |78300        |16.60   |10478523            |manual      |Montpellier Saint-Roch + Montpellier Sud de France|
+|BORDEAUX ST JEAN              |1268800        |208600       |16.44   |23988186            |auto        |Bordeaux Saint-Jean                               |
+|METZ                          |356600         |58600        |16.43   |10966136            |auto        |Metz                                              |
+|MARSEILLE ST CHARLES          |1811000        |292100       |16.13   |19793826            |auto        |Marseille Saint-Charles                           |
+|LAVAL                         |277400         |42000        |15.14   |1917111             |auto        |Laval                                             |
+|VANNES                        |335500         |50700        |15.11   |2511276             |auto        |Vannes                                            |
+|ANGOULEME                     |366800         |55100        |15.02   |2343703             |auto        |Angoulême                                         |
+|RENNES                        |1055000        |155900       |14.78   |17209225            |auto        |Rennes                                            |
+|AIX EN PROVENCE TGV           |548700         |79600        |14.51   |4040747             |auto        |Aix-en-Provence TGV                               |
+|ANGERS SAINT LAUD             |639700         |92200        |14.41   |8291367             |auto        |Angers Saint-Laud                                 |
+|DUNKERQUE                     |188800         |27100        |14.35   |2408346             |auto        |Dunkerque                                         |
+|BELLEGARDE (AIN)              |239600         |31800        |13.27   |2634568             |manual      |Bellegarde-sur-Valserine                          |
+|PARIS LYON                    |6969000        |889800       |12.77   |122546761           |manual      |Paris Gare de Lyon                                |
+|PARIS NORD                    |1630100        |207100       |12.70   |263160032           |manual      |Paris Gare du Nord                                |
+|NANTES                        |810800         |99600        |12.28   |20488073            |auto        |Nantes                                            |
+|ST MALO                       |121700         |14400        |11.83   |1958835             |auto        |Saint-Malo                                        |
+|MULHOUSE VILLE                |309300         |35500        |11.48   |7953570             |manual      |Mulhouse                                          |
+|DIJON VILLE                   |401400         |45400        |11.31   |8520421             |manual      |Dijon                                             |
+|PARIS MONTPARNASSE            |7686600        |861700       |11.21   |70170177            |auto        |Paris Montparnasse                                |
+|PARIS EST                     |1596200        |175600       |11.00   |43352080            |auto        |Paris Est                                         |
+|QUIMPER                       |311200         |33800        |10.86   |1801459             |auto        |Quimper                                           |
+|TOURCOING                     |32000          |3400         |10.63   |727242              |auto        |Tourcoing                                         |
+|LA ROCHELLE VILLE             |257600         |26900        |10.44   |3225745             |manual      |La Rochelle                                       |
+|BESANCON FRANCHE COMTE TGV    |199500         |20200        |10.13   |700755              |auto        |Besançon Franche-Comté TGV                        |
+|NANCY                         |328000         |31900        |9.73    |10043456            |auto        |Nancy                                             |
+|BREST                         |333100         |28800        |8.65    |2785583             |auto        |Brest                                             |
+|REIMS                         |261800         |21800        |8.33    |5345529             |auto        |Reims                                             |
++------------------------------+---------------+-------------+--------+--------------------+------------+--------------------------------------------------+
+
+n = 50 stations, t critical (two-sided 5%, 48 degrees of freedom) = 2.0106
+
+=== gold/traffic_delay_correlation_2025
+15:19:50.099 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:50.099 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:50.105 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:50.105 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:50.408 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:50.409 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:50.413 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:50.413 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:51.301 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:51.302 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:51.304 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:51.305 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:51.509 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:51.509 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:51.512 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:51.512 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
++----------+-------+---------+------------------------+--------+----------+-------------------------+-------------------+---------------+
+|n_stations|pearson|t_pearson|significant_5pct_pearson|spearman|t_spearman|significant_5pct_spearman|pearson_log_traffic|t_critical_5pct|
++----------+-------+---------+------------------------+--------+----------+-------------------------+-------------------+---------------+
+|50        |-0.165 |-1.16    |false                   |0.007   |0.05      |false                    |-0.124             |2.0106         |
++----------+-------+---------+------------------------+--------+----------+-------------------------+-------------------+---------------+
+
+15:19:52.481 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:52.481 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:52.484 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:52.484 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:52.779 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:52.780 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:52.783 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:52.783 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:53.755 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:53.762 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:53.766 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:53.766 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:53.910 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:53.910 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:53.914 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+15:19:53.914 [Thread-4] WARN  org.apache.spark.sql.execution.window.WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+SPARK_SUBMIT_SECONDS=75.03
+job spark-scale-gold-x100: submit 75.03s, total 89.1s, peak 866 MiB (13 samples), OOMKilled: no (reason: Completed, exit 0)
+=== scale x100: DuckDB (this pod): gold tables against the project tables
+true
+SCALE CORRELATION n/pearson/spearman 1x: 49/-0.178/-0.039, x100: 50/-0.165/0.007 (more stations reach 500 trains, r changes)
+SCALE CHECK yearly_punctuality: OK (27 rows compared)
+SCALE CHECK routes_2025 (N x 104 routes): OK (10400 rows compared)
+SCALE CHECK departure_stations_2025: OK (51 rows compared)
+SCALE CHECK silver_and_quarantine_rows: OK (2 rows compared)
+SCALE CHECK correlation: OK (1 rows compared)
+SCALE CHECKS OK x100 (5 checks)
+=== scale x100: DuckDB recomputes the whole yearly table from the raw x100 file
+true
 2018|38305300|6819900
 2019|36883500|5101200
 2020|25058400|3107900
@@ -47,19 +745,44 @@ year|trains_operated|late_arrivals
 2024|43999200|6021800
 2025|43462400|6541200
 2026|31847300|5963800
-validation
-DUCKDB SCALE CHECK OK: same yearly totals as the Spark Job
-duckdb on the 100x file: 9.19s (secret, read of 291 MB from S3, aggregation, comparison)
-=== 5. size of what was created, then clean-up
-2026-12-10 13:28:19  277.4 MiB project/scale_x100/bronze/regularite_tgv/regularite-mensuelle-tgv-aqst.csv
-2026-12-10 13:29:00    0 Bytes project/scale_x100/gold_yearly/
-2026-12-10 13:29:04   11.5 KiB project/scale_x100/gold_yearly/_SUCCESS
-2026-12-10 13:29:04    1.1 KiB project/scale_x100/gold_yearly/part-00000-1167d949-02ab-4fe9-abfe-0d6aa6f95871-c000.snappy.parquet
-
-Total Objects: 4
-   Total Size: 277.4 MiB
-deleted s3://user-b-assouline-ece/project/scale_x100/bronze/, kept:
-2026-12-10 13:29:00    0 Bytes project/scale_x100/gold_yearly/
-2026-12-10 13:29:04   11.5 KiB project/scale_x100/gold_yearly/_SUCCESS
-2026-12-10 13:29:04    1.1 KiB project/scale_x100/gold_yearly/part-00000-1167d949-02ab-4fe9-abfe-0d6aa6f95871-c000.snappy.parquet
-=== step 10 scale finished | 2026-12-10 13:29:29 UTC
+DUCKDB SCALE CHECK OK: 27 yearly rows recomputed from the raw file, same as the Spark gold table
+duckdb on the raw x100 file (295843478 bytes): 12.9s, whole yearly table recomputed and compared
+=== summary (silver s, gold s: SPARK_SUBMIT_SECONDS (job total seen from here); peak MiB: kubectl top pod)
+| scale  | rows     | raw MB  | silver s         | gold s           | peak MiB | OOMKilled | checks  | duckdb s  |
+| x10    | 129070   | 29.4    | 89.51 (104.3)    | 62.68 (78.4)     | 1217     | no        | 5/5     | 2.3       |
+| x100   | 1290700  | 295.8   | 166.94 (722.6)   | 75.03 (89.1)     | 1603     | no        | 5/5     | 12.9      |
+=== clean-up: delete bronze, silver and quarantine of the scaled runs (gold is kept)
+left in s3://user-b-assouline-ece/scale_x10/:
+  2026-12-10 15:05:38    0 Bytes scale_x10/gold/departure_stations_2025/
+  2026-12-10 15:05:39   11.6 KiB scale_x10/gold/departure_stations_2025/_SUCCESS
+  2026-12-10 15:05:39    4.7 KiB scale_x10/gold/departure_stations_2025/part-00000-848e570e-cd22-432a-8d32-e0720820878f-c000.snappy.parquet
+  2026-12-10 15:05:32    0 Bytes scale_x10/gold/routes_2025/
+  2026-12-10 15:05:33   11.6 KiB scale_x10/gold/routes_2025/_SUCCESS
+  2026-12-10 15:05:33   20.8 KiB scale_x10/gold/routes_2025/part-00000-9fb038b8-9fda-4a8f-a916-fa608a300c6a-c000.snappy.parquet
+  2026-12-10 15:05:45    0 Bytes scale_x10/gold/traffic_delay_correlation_2025/
+  2026-12-10 15:05:46   11.6 KiB scale_x10/gold/traffic_delay_correlation_2025/_SUCCESS
+  2026-12-10 15:05:46    2.6 KiB scale_x10/gold/traffic_delay_correlation_2025/part-00000-ae1b1d15-1316-4b93-bec6-73d727edcda1-c000.snappy.parquet
+  2026-12-10 15:05:26    0 Bytes scale_x10/gold/yearly_punctuality/
+  2026-12-10 15:05:28   11.5 KiB scale_x10/gold/yearly_punctuality/_SUCCESS
+  2026-12-10 15:05:27    7.6 KiB scale_x10/gold/yearly_punctuality/part-00000-31621c03-09b4-4dce-a8bb-2c3940fd6e28-c000.snappy.parquet
+  
+  Total Objects: 12
+     Total Size: 81.9 KiB
+left in s3://user-b-assouline-ece/scale_x100/:
+  2026-12-10 15:19:46    0 Bytes scale_x100/gold/departure_stations_2025/
+  2026-12-10 15:19:47   11.6 KiB scale_x100/gold/departure_stations_2025/_SUCCESS
+  2026-12-10 15:19:46    4.7 KiB scale_x100/gold/departure_stations_2025/part-00000-8c1ce2ab-0db3-45f2-b3d8-85385c3504e3-c000.snappy.parquet
+  2026-12-10 15:19:37    0 Bytes scale_x100/gold/routes_2025/
+  2026-12-10 15:19:39   11.6 KiB scale_x100/gold/routes_2025/_SUCCESS
+  2026-12-10 15:19:39  116.5 KiB scale_x100/gold/routes_2025/part-00000-cd77fb76-b41d-4390-880f-1f136cda8cd5-c000.snappy.parquet
+  2026-12-10 15:19:54    0 Bytes scale_x100/gold/traffic_delay_correlation_2025/
+  2026-12-10 15:19:55   11.6 KiB scale_x100/gold/traffic_delay_correlation_2025/_SUCCESS
+  2026-12-10 15:19:55    2.6 KiB scale_x100/gold/traffic_delay_correlation_2025/part-00000-154897ad-c45c-43ef-a4c1-d66a2d85ea52-c000.snappy.parquet
+  2026-12-10 15:19:29    0 Bytes scale_x100/gold/yearly_punctuality/
+  2026-12-10 15:19:31   11.5 KiB scale_x100/gold/yearly_punctuality/_SUCCESS
+  2026-12-10 15:19:31    7.7 KiB scale_x100/gold/yearly_punctuality/part-00000-163947d0-96d9-4137-83fc-c389b1e4f1a9-c000.snappy.parquet
+  
+  Total Objects: 12
+     Total Size: 177.8 KiB
+ConfigMap project-config: S3_PREFIX = project
+=== step 10 scale finished | 2026-12-10 15:20:40 UTC

@@ -1,13 +1,13 @@
-=== step 02 silver | 2026-12-10 13:40:05 UTC | bucket: user-b-assouline-ece | commit: 5302b52
+=== step 02 silver | 2026-12-10 14:58:08 UTC | bucket: user-b-assouline-ece | commit: 3e79066
 secret/project-s3 unchanged
 configmap/project-config unchanged
 job.batch "spark-silver" deleted from user-b-assouline-ece namespace
 job.batch/spark-silver created
 image id: docker.io/inseefrlab/onyxia-vscode-pyspark@sha256:74f24c7ceb55b144b084bb3f22e032ec9df139a3e19c73f53a86461fcade6be6
-commit 5302b52 | Thu Dec 10 01:40:12 PM UTC 2026 | namespace user-b-assouline-ece
+commit 3e79066 | Thu Dec 10 02:58:15 PM UTC 2026 | namespace user-b-assouline-ece
 WARNING: Using incubator modules: jdk.incubator.vector
 BOM check: first 3 bytes of the file = efbbbf (efbbbf = UTF-8 BOM)
-13:40:34.071 [Thread-4] WARN  org.apache.spark.util.SparkStringUtils - Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+14:58:34.507 [Thread-4] WARN  org.apache.spark.util.SparkStringUtils - Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
 BOM check: rows with an unparseable month = 0 (0 means the first column is read correctly despite the BOM)
 
 === departure_station_traffic_2025
@@ -110,5 +110,5 @@ BOM check: rows with an unparseable month = 0 (0 means the first column is read 
 |station_match_unmatched (2025 national departure stations) |1        |NULL               |silver/departure_station_traffic_2025                  |
 +-----------------------------------------------------------+---------+-------------------+-------------------------------------------------------+
 
-SPARK_SUBMIT_SECONDS=80.22
-=== step 02 silver finished | 2026-12-10 13:41:39 UTC
+SPARK_SUBMIT_SECONDS=79.10
+=== step 02 silver finished | 2026-12-10 14:59:42 UTC

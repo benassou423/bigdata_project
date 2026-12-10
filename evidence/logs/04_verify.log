@@ -1,4 +1,4 @@
-=== step 04 verify | 2026-12-10 13:42:52 UTC | bucket: user-b-assouline-ece | commit: 5302b52
+=== step 04 verify | 2026-12-10 15:01:00 UTC | bucket: user-b-assouline-ece | commit: 3e79066
 {
   "downloaded_at_utc": "2026-12-08T14:12:39Z",
   "files": [
@@ -29,6 +29,8 @@ year|pct_late|pct_cancelled|external|infrastructure|traffic_management|rolling_s
 n|pearson|spearman|t_pearson|t_spearman
 49|-0.178|-0.039|-1.24|-0.27
 line
+UNIFORM15 6/10 of the official top 10 stay in the top 10 under the uniform 15-min threshold, Spearman(rank, rank_over_15) = 0.684 over 104 routes
+line
 CHECK yearly_punctuality: OK (27 rows compared)
 CHECK routes_2025: OK (104 rows compared)
 CHECK departure_stations_2025: OK (51 rows compared)
@@ -37,4 +39,4 @@ CHECK mapping_rules: OK (68 rows compared)
 CHECK traffic_delay_correlation_2025: OK (1 rows compared)
 CHECK row_counts: OK (2 rows compared)
 VERIFICATION OK
-=== step 04 verify finished | 2026-12-10 13:43:02 UTC
+=== step 04 verify finished | 2026-12-10 15:01:10 UTC
