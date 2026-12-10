@@ -46,7 +46,7 @@ CREATE OR REPLACE TEMP TABLE valid_rows AS
 SELECT date, CAST(left(date, 4) AS INTEGER) AS year, service,
        upper(trim(gare_depart)) AS departure_station, upper(trim(gare_arrivee)) AS arrival_station,
        nb_train_prevu AS scheduled, nb_annulation AS cancelled, nb_train_prevu - nb_annulation AS operated,
-       nb_train_retard_arrivee AS late, nb_train_retard_sup_15 AS late15, retard_moyen_arrivee,
+       nb_train_retard_arrivee AS late, nb_train_retard_sup_15 AS late15, nb_train_retard_sup_30 AS late30, nb_train_retard_sup_60 AS late60, retard_moyen_arrivee,
        coalesce(prct_cause_externe, 0) AS c1, coalesce(prct_cause_infra, 0) AS c2,
        coalesce(prct_cause_gestion_trafic, 0) AS c3, coalesce(prct_cause_materiel_roulant, 0) AS c4,
        coalesce(prct_cause_gestion_gare, 0) AS c5, coalesce(prct_cause_prise_en_charge_voyageurs, 0) AS c6
@@ -70,7 +70,9 @@ SELECT (SELECT count(*) FROM valid_rows) AS valid_rows, count(*) AS clean_rows F
 -- their sum, weighted by the late arrivals of the row, rows with a cause total of 0 left out of both sides.
 CREATE OR REPLACE TEMP TABLE duck_yearly AS
 SELECT year, coalesce(service, 'All') AS service,
+       count(DISTINCT date) = 12 AS complete_year,
        sum(operated) AS trains_operated, sum(late) AS late_arrivals,
+       sum(late15) AS late_over_15, sum(late30) AS late_over_30, sum(late60) AS late_over_60,
        100.0 * sum(late) / sum(operated) AS pct_late,
        100.0 * sum(cancelled) / sum(scheduled) AS pct_cancelled,
        100.0 * sum(c1 / cause_total * late_with_causes) / sum(late_with_causes) AS cause_external,
@@ -82,7 +84,8 @@ SELECT year, coalesce(service, 'All') AS service,
 FROM clean GROUP BY GROUPING SETS ((year, service), (year));
 
 CREATE OR REPLACE TEMP TABLE spark_yearly AS
-SELECT year, service, trains_operated, late_arrivals, pct_late, pct_cancelled, cause_external, cause_infrastructure,
+SELECT year, service, complete_year, trains_operated, late_arrivals, late_over_15, late_over_30, late_over_60,
+       pct_late, pct_cancelled, cause_external, cause_infrastructure,
        cause_traffic_management, cause_rolling_stock, cause_station_management, cause_passenger_handling
 FROM read_parquet(getvariable('base') || '/gold/yearly_punctuality/*.parquet');
 
@@ -92,6 +95,8 @@ SELECT coalesce(d.year, s.year) || ' ' || coalesce(d.service, s.service) AS key,
 FROM duck_yearly d FULL OUTER JOIN spark_yearly s ON d.year = s.year AND d.service = s.service
 WHERE d.year IS NULL OR s.year IS NULL
    OR d.trains_operated <> s.trains_operated OR d.late_arrivals <> s.late_arrivals
+   OR d.complete_year IS DISTINCT FROM s.complete_year OR d.late_over_15 IS DISTINCT FROM s.late_over_15
+   OR d.late_over_30 IS DISTINCT FROM s.late_over_30 OR d.late_over_60 IS DISTINCT FROM s.late_over_60
    OR differs(d.pct_late, s.pct_late, 0.01) OR differs(d.pct_cancelled, s.pct_cancelled, 0.01)
    OR differs(d.cause_external, s.cause_external, 0.01) OR differs(d.cause_infrastructure, s.cause_infrastructure, 0.01)
    OR differs(d.cause_traffic_management, s.cause_traffic_management, 0.01)
@@ -99,15 +104,17 @@ WHERE d.year IS NULL OR s.year IS NULL
    OR differs(d.cause_station_management, s.cause_station_management, 0.01)
    OR differs(d.cause_passenger_handling, s.cause_passenger_handling, 0.01);
 
--- 4. National routes of 2025 with at least min_trains operated trains: all of them, rank and pct_late, and the same ranking
+-- 4. National routes of 2025 with at least min_trains operated trains: all of them, rank, pct_late and mean delay of the late trains
+-- (Spark rounds it to 1 decimal: tolerance 0.05), and the same ranking
 -- on the trains more than 15 minutes late (late_over_15, pct_late_over_15, rank_over_15: one threshold for every route,
 -- because AQST counts a train as late from 5, 10 or 15 minutes depending on the trip length)
 CREATE OR REPLACE TEMP TABLE duck_routes AS
-SELECT rank() OVER (ORDER BY pct_late DESC) AS rank, route, trains_operated, pct_late,
+SELECT rank() OVER (ORDER BY pct_late DESC) AS rank, route, trains_operated, pct_late, avg_delay_late_trains_min,
        late_over_15, pct_late_over_15, rank() OVER (ORDER BY pct_late_over_15 DESC) AS rank_over_15
 FROM (
     SELECT departure_station || ' - ' || arrival_station AS route,
            sum(operated) AS trains_operated, 100.0 * sum(late) / sum(operated) AS pct_late,
+           sum(retard_moyen_arrivee * late) / nullif(sum(late), 0) AS avg_delay_late_trains_min,
            sum(late15) AS late_over_15, 100.0 * sum(late15) / sum(operated) AS pct_late_over_15
     FROM clean WHERE year = 2025 AND service = 'National'
     GROUP BY route HAVING sum(operated) >= getvariable('min_trains'));
@@ -116,10 +123,10 @@ CREATE OR REPLACE TEMP TABLE diff_routes AS
 SELECT coalesce(d.route, s.route) AS key,
        'duckdb=' || CAST(d AS VARCHAR) || ' spark=' || CAST(s AS VARCHAR) AS detail
 FROM duck_routes d
-FULL OUTER JOIN (SELECT rank, route, trains_operated, pct_late, late_over_15, pct_late_over_15, rank_over_15
+FULL OUTER JOIN (SELECT rank, route, trains_operated, pct_late, avg_delay_late_trains_min, late_over_15, pct_late_over_15, rank_over_15
                  FROM read_parquet(getvariable('base') || '/gold/routes_2025/*.parquet')) s ON d.route = s.route
 WHERE d.route IS NULL OR s.route IS NULL OR d.rank <> s.rank OR d.trains_operated <> s.trains_operated
-   OR differs(d.pct_late, s.pct_late, 0.01)
+   OR differs(d.pct_late, s.pct_late, 0.01) OR differs(d.avg_delay_late_trains_min, s.avg_delay_late_trains_min, 0.05)
    OR d.late_over_15 IS DISTINCT FROM s.late_over_15 OR d.rank_over_15 IS DISTINCT FROM s.rank_over_15
    OR differs(d.pct_late_over_15, s.pct_late_over_15, 0.01);
 
@@ -193,29 +200,34 @@ UNION ALL
 SELECT frequentation_station, 'frequentation_station is not in the attendance file' FROM manual_map
 WHERE frequentation_station NOT IN (SELECT name FROM attendance);
 
--- 7. Correlation between traffic and pct_late over the stations with >= min_trains operated trains and a known traffic.
+-- 7. Correlation between traffic and pct_late (station passengers, then the TGV trains_operated of the station) over the stations with >= min_trains operated trains and a known traffic.
 -- The critical t value is the one stored by gold (t_critical_5pct, Student t for n - 2 degrees of freedom): it must lie in [1.96, 2.2]
 -- (1.96 = normal limit, 2.2 = 11 degrees of freedom), and the significance flags are compared with it.
 -- Average rank of a value = (number of smaller values) + (number of equal values + 1) / 2.
 CREATE OR REPLACE TEMP TABLE points AS
-SELECT t.total_voyageurs_2025 AS traffic, s.pct_late
+SELECT t.total_voyageurs_2025 AS traffic, s.trains_operated AS trains, s.pct_late
 FROM duck_stations s JOIN duck_traffic t ON t.departure_station = s.departure_station
 WHERE t.match_method <> 'unmatched' AND t.total_voyageurs_2025 IS NOT NULL AND s.trains_operated >= getvariable('min_trains');
 
 CREATE OR REPLACE TEMP TABLE duck_corr AS
 WITH ranked AS (
-    SELECT traffic, pct_late,
+    SELECT traffic, trains, pct_late,
            (SELECT count(*) FROM points q WHERE q.traffic < p.traffic)
              + ((SELECT count(*) FROM points q WHERE q.traffic = p.traffic) + 1) / 2.0 AS rank_traffic,
+           (SELECT count(*) FROM points q WHERE q.trains < p.trains)
+             + ((SELECT count(*) FROM points q WHERE q.trains = p.trains) + 1) / 2.0 AS rank_trains,
            (SELECT count(*) FROM points q WHERE q.pct_late < p.pct_late)
              + ((SELECT count(*) FROM points q WHERE q.pct_late = p.pct_late) + 1) / 2.0 AS rank_late
     FROM points p
 ), r AS (
-    SELECT count(*) AS n, corr(traffic, pct_late) AS pearson, corr(rank_traffic, rank_late) AS spearman FROM ranked
+    SELECT count(*) AS n, corr(traffic, pct_late) AS pearson, corr(rank_traffic, rank_late) AS spearman,
+           corr(trains, pct_late) AS pearson_trains, corr(rank_trains, rank_late) AS spearman_trains FROM ranked
 )
-SELECT n, pearson, spearman,
+SELECT n, pearson, spearman, pearson_trains, spearman_trains,
        pearson * sqrt((n - 2) / (1 - pearson * pearson)) AS t_pearson,
-       spearman * sqrt((n - 2) / (1 - spearman * spearman)) AS t_spearman
+       spearman * sqrt((n - 2) / (1 - spearman * spearman)) AS t_spearman,
+       pearson_trains * sqrt((n - 2) / (1 - pearson_trains * pearson_trains)) AS t_pearson_trains,
+       spearman_trains * sqrt((n - 2) / (1 - spearman_trains * spearman_trains)) AS t_spearman_trains
 FROM r;
 
 CREATE OR REPLACE TEMP TABLE diff_corr AS
@@ -224,9 +236,13 @@ FROM duck_corr d, read_parquet(getvariable('base') || '/gold/traffic_delay_corre
 WHERE d.n <> s.n_stations
    OR differs(d.pearson, s.pearson, 0.001) OR differs(d.spearman, s.spearman, 0.001)
    OR differs(d.t_pearson, s.t_pearson, 0.01) OR differs(d.t_spearman, s.t_spearman, 0.01)
+   OR differs(d.pearson_trains, s.pearson_trains, 0.001) OR differs(d.spearman_trains, s.spearman_trains, 0.001)
+   OR differs(d.t_pearson_trains, s.t_pearson_trains, 0.01) OR differs(d.t_spearman_trains, s.t_spearman_trains, 0.01)
    OR coalesce(NOT (s.t_critical_5pct BETWEEN 1.96 AND 2.2), true)
    OR (abs(d.t_pearson) > s.t_critical_5pct) <> s.significant_5pct_pearson
-   OR (abs(d.t_spearman) > s.t_critical_5pct) <> s.significant_5pct_spearman;
+   OR (abs(d.t_spearman) > s.t_critical_5pct) <> s.significant_5pct_spearman
+   OR (abs(d.t_pearson_trains) > s.t_critical_5pct) <> s.significant_5pct_pearson_trains
+   OR (abs(d.t_spearman_trains) > s.t_critical_5pct) <> s.significant_5pct_spearman_trains;
 
 -- 8. Row counts of silver and quarantine against the rules re-implemented above
 CREATE OR REPLACE TEMP TABLE diff_counts AS
@@ -243,15 +259,22 @@ SELECT year, round(pct_late, 2) AS pct_late, round(pct_cancelled, 2) AS pct_canc
        round(cause_rolling_stock, 2) AS rolling_stock, round(cause_station_management, 2) AS station_management,
        round(cause_passenger_handling, 2) AS passenger_handling
 FROM duck_yearly WHERE service = 'All' ORDER BY year;
-SELECT n, round(pearson, 3) AS pearson, round(spearman, 3) AS spearman, round(t_pearson, 2) AS t_pearson, round(t_spearman, 2) AS t_spearman FROM duck_corr;
+SELECT n, round(pearson, 3) AS pearson, round(spearman, 3) AS spearman, round(t_pearson, 2) AS t_pearson, round(t_spearman, 2) AS t_spearman,
+       round(pearson_trains, 3) AS pearson_trains, round(spearman_trains, 3) AS spearman_trains,
+       round(t_pearson_trains, 2) AS t_pearson_trains, round(t_spearman_trains, 2) AS t_spearman_trains FROM duck_corr;
 -- validity of the route ranking (same figures as the line printed by gold.py): top 10 kept under the uniform 15-minute
 -- threshold, Spearman = Pearson on average ranks (rank() gives the smallest rank of a tie group, + (group size - 1) / 2)
+-- The top 10 overlap is computed on the base routes (no ' #k' suffix of src/scale/scale_csv.py), ranked again among themselves:
+-- the scale copies tie with their base route and would fill the top 10 with tied copies of the first rank. Spearman: all rows.
 WITH avg_ranks AS (
-    SELECT rank, rank_over_15,
-           rank + (count(*) OVER (PARTITION BY rank) - 1) / 2.0 AS avg_rank,
+    SELECT rank + (count(*) OVER (PARTITION BY rank) - 1) / 2.0 AS avg_rank,
            rank_over_15 + (count(*) OVER (PARTITION BY rank_over_15) - 1) / 2.0 AS avg_rank_over_15
-    FROM duck_routes)
-SELECT 'UNIFORM15 ' || count(*) FILTER (WHERE rank <= 10 AND rank_over_15 <= 10) || '/' || count(*) FILTER (WHERE rank <= 10)
+    FROM duck_routes),
+base AS (
+    SELECT rank() OVER (ORDER BY rank) AS base_rank, rank() OVER (ORDER BY rank_over_15) AS base_rank_over_15
+    FROM duck_routes WHERE NOT regexp_matches(route, ' #[0-9]+$'))
+SELECT 'UNIFORM15 ' || (SELECT count(*) FILTER (WHERE base_rank <= 10 AND base_rank_over_15 <= 10) FROM base) || '/'
+       || (SELECT count(*) FILTER (WHERE base_rank <= 10) FROM base)
        || ' of the official top 10 stay in the top 10 under the uniform 15-min threshold, Spearman(rank, rank_over_15) = '
        || round(corr(avg_rank, avg_rank_over_15), 3) || ' over ' || count(*) || ' routes' AS line
 FROM avg_ranks;

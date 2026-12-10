@@ -5,7 +5,8 @@
                                         uniform 15-minute threshold (late_over_15, pct_late_over_15, rank_over_15)
   gold/departure_stations_2025          national departure stations of 2025 with their passenger counts
   gold/traffic_delay_correlation_2025   Pearson and Spearman correlation between traffic and pct_late, with a t-test
-                                        (t_critical_5pct: two-sided 5% Student t value for n - 2 degrees of freedom)
+                                        (t_critical_5pct: two-sided 5% Student t value for n - 2 degrees of freedom); traffic =
+                                        station passengers (columns pearson, spearman...) and TGV trains_operated (columns *_trains)
 
 Definitions: a late train is one counted in nb_train_retard_arrivee (late arrival) in the SNCF file;
 pct_late = 100 * late arrivals / operated trains, operated = scheduled - cancelled.
@@ -82,18 +83,29 @@ def save(df, name):
 
 def compare_rankings(spark):
     """Validity check of the route ranking: how many of the official top 10 stay in the top 10 under the uniform 15-minute
-    threshold, and the Spearman correlation between rank and rank_over_15 (Pearson on average ranks, as for the stations)."""
+    threshold, and the Spearman correlation between rank and rank_over_15 (Pearson on average ranks, as for the stations).
+    The overlap is computed on the base routes only (no ' #k' arrival suffix added by src/scale/scale_csv.py): the scale copies
+    tie with their base route, so on all rows the top 10 would hold only the tied copies of the first rank (0/10 at x10 and x100).
+    The base routes are ranked again among themselves (RANK on rank, a copy ties with its base route, so at 1x this is rank itself).
+    The Spearman stays on all rows."""
     spark.read.parquet(path("gold", "routes_2025")).createOrReplaceTempView("routes_2025")
-    n, kept, top10, rho = spark.sql("""
-        WITH ranked AS (
-            SELECT rank, rank_over_15,
+    n, copies, kept, top10, rho = spark.sql("""
+        WITH flagged AS (
+            SELECT rank, rank_over_15, route RLIKE ' #[0-9]+$' AS is_copy,
                    rank + (COUNT(*) OVER (PARTITION BY rank) - 1) / 2.0 AS avg_rank,
                    rank_over_15 + (COUNT(*) OVER (PARTITION BY rank_over_15) - 1) / 2.0 AS avg_rank_over_15
             FROM routes_2025
+        ), base AS (
+            SELECT RANK() OVER (ORDER BY rank) AS base_rank, RANK() OVER (ORDER BY rank_over_15) AS base_rank_over_15
+            FROM flagged WHERE NOT is_copy
         )
-        SELECT COUNT(*), COUNT_IF(rank <= 10 AND rank_over_15 <= 10), COUNT_IF(rank <= 10), CORR(avg_rank, avg_rank_over_15)
-        FROM ranked
+        SELECT (SELECT COUNT(*) FROM flagged), (SELECT COUNT_IF(is_copy) FROM flagged),
+               COUNT_IF(base_rank <= 10 AND base_rank_over_15 <= 10), COUNT_IF(base_rank <= 10),
+               (SELECT CORR(avg_rank, avg_rank_over_15) FROM flagged)
+        FROM base
     """).first()
+    if copies == 0:  # 1x: no scaled copy, the base top 10 must be exactly 10 routes (no tie across the 10th place)
+        assert top10 == 10 and 0 <= kept <= 10, f"top 10 check failed: {kept}/{top10}"
     print(f"uniform 15-min threshold: {kept}/{top10} of the official top 10 stay in the top 10; "
           f"Spearman(rank, rank_over_15) = {rho:.3f} over {n} routes")
 
@@ -202,7 +214,8 @@ def main():
     # Stations with at least MIN_TRAINS operated trains and a known traffic. Spearman = Pearson on ranks; tied values
     # get the average of their ranks. t = r * sqrt((n - 2) / (1 - r^2)) tests r = 0; |t| above the critical value of
     # Student's t for n - 2 degrees of freedom (stored in t_critical_5pct) means significant at 5%.
-    # Only the displayed columns are rounded.
+    # Two measures of traffic against pct_late, same stations: the station passengers (all trains, suburban ones included)
+    # and the TGV-only trains_operated of the station (columns *_trains). Only the displayed columns are rounded.
     n_stations = spark.sql(f"""
         SELECT COUNT(*) FROM station_stats
         WHERE match_method <> 'unmatched' AND total_voyageurs_2025 IS NOT NULL AND trains_operated >= {MIN_TRAINS}
@@ -211,23 +224,28 @@ def main():
     print(f"n = {n_stations} stations, t critical (two-sided 5%, {n_stations - 2} degrees of freedom) = {t_critical}")
     correlation = spark.sql(f"""
         WITH matched AS (
-            SELECT total_voyageurs_2025 AS traffic, pct_late
+            SELECT total_voyageurs_2025 AS traffic, trains_operated AS trains, pct_late
             FROM station_stats
             WHERE match_method <> 'unmatched' AND total_voyageurs_2025 IS NOT NULL AND trains_operated >= {MIN_TRAINS}
         ), ranked AS (
-            SELECT traffic, pct_late,
+            SELECT traffic, trains, pct_late,
                    RANK() OVER (ORDER BY traffic) + (COUNT(*) OVER (PARTITION BY traffic) - 1) / 2.0 AS rank_traffic,
+                   RANK() OVER (ORDER BY trains) + (COUNT(*) OVER (PARTITION BY trains) - 1) / 2.0 AS rank_trains,
                    RANK() OVER (ORDER BY pct_late) + (COUNT(*) OVER (PARTITION BY pct_late) - 1) / 2.0 AS rank_late
             FROM matched
         ), coefficients AS (
             SELECT COUNT(*) AS n,
                    CORR(traffic, pct_late) AS pearson,
                    CORR(LN(traffic), pct_late) AS pearson_log_traffic,
-                   CORR(rank_traffic, rank_late) AS spearman
+                   CORR(rank_traffic, rank_late) AS spearman,
+                   CORR(trains, pct_late) AS pearson_trains,
+                   CORR(rank_trains, rank_late) AS spearman_trains
             FROM ranked
         ), tests AS (
             SELECT *, pearson * SQRT((n - 2) / (1 - pearson * pearson)) AS t_pearson,
-                      spearman * SQRT((n - 2) / (1 - spearman * spearman)) AS t_spearman
+                      spearman * SQRT((n - 2) / (1 - spearman * spearman)) AS t_spearman,
+                      pearson_trains * SQRT((n - 2) / (1 - pearson_trains * pearson_trains)) AS t_pearson_trains,
+                      spearman_trains * SQRT((n - 2) / (1 - spearman_trains * spearman_trains)) AS t_spearman_trains
             FROM coefficients
         )
         SELECT n AS n_stations,
@@ -236,10 +254,22 @@ def main():
                ROUND(spearman, 3) AS spearman, ROUND(t_spearman, 2) AS t_spearman,
                ABS(t_spearman) > {t_critical} AS significant_5pct_spearman,
                ROUND(pearson_log_traffic, 3) AS pearson_log_traffic,
-               CAST({t_critical} AS DOUBLE) AS t_critical_5pct
+               CAST({t_critical} AS DOUBLE) AS t_critical_5pct,
+               ROUND(pearson_trains, 3) AS pearson_trains, ROUND(t_pearson_trains, 2) AS t_pearson_trains,
+               ABS(t_pearson_trains) > {t_critical} AS significant_5pct_pearson_trains,
+               ROUND(spearman_trains, 3) AS spearman_trains, ROUND(t_spearman_trains, 2) AS t_spearman_trains,
+               ABS(t_spearman_trains) > {t_critical} AS significant_5pct_spearman_trains
         FROM tests
     """)
     save(correlation, "traffic_delay_correlation_2025")
+    # the same figures on two lines (the table above is wider than a terminal): station passengers, then TGV trains
+    c = correlation.first()
+    sig = lambda flag: "significant" if flag else "not significant"
+    print(f"correlation passengers (n={c['n_stations']}): Pearson {c['pearson']} (t {c['t_pearson']}, {sig(c['significant_5pct_pearson'])}), "
+          f"Spearman {c['spearman']} (t {c['t_spearman']}, {sig(c['significant_5pct_spearman'])})")
+    print(f"correlation TGV trains (n={c['n_stations']}): Pearson {c['pearson_trains']} (t {c['t_pearson_trains']}, "
+          f"{sig(c['significant_5pct_pearson_trains'])}), Spearman {c['spearman_trains']} (t {c['t_spearman_trains']}, "
+          f"{sig(c['significant_5pct_spearman_trains'])})")
     spark.stop()
 
 
