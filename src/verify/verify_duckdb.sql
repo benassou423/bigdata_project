@@ -46,7 +46,7 @@ CREATE OR REPLACE TEMP TABLE valid_rows AS
 SELECT date, CAST(left(date, 4) AS INTEGER) AS year, service,
        upper(trim(gare_depart)) AS departure_station, upper(trim(gare_arrivee)) AS arrival_station,
        nb_train_prevu AS scheduled, nb_annulation AS cancelled, nb_train_prevu - nb_annulation AS operated,
-       nb_train_retard_arrivee AS late, retard_moyen_arrivee,
+       nb_train_retard_arrivee AS late, nb_train_retard_sup_15 AS late15, retard_moyen_arrivee,
        coalesce(prct_cause_externe, 0) AS c1, coalesce(prct_cause_infra, 0) AS c2,
        coalesce(prct_cause_gestion_trafic, 0) AS c3, coalesce(prct_cause_materiel_roulant, 0) AS c4,
        coalesce(prct_cause_gestion_gare, 0) AS c5, coalesce(prct_cause_prise_en_charge_voyageurs, 0) AS c6
@@ -99,12 +99,16 @@ WHERE d.year IS NULL OR s.year IS NULL
    OR differs(d.cause_station_management, s.cause_station_management, 0.01)
    OR differs(d.cause_passenger_handling, s.cause_passenger_handling, 0.01);
 
--- 4. National routes of 2025 with at least min_trains operated trains: all of them, rank and pct_late
+-- 4. National routes of 2025 with at least min_trains operated trains: all of them, rank and pct_late, and the same ranking
+-- on the trains more than 15 minutes late (late_over_15, pct_late_over_15, rank_over_15: one threshold for every route,
+-- because AQST counts a train as late from 5, 10 or 15 minutes depending on the trip length)
 CREATE OR REPLACE TEMP TABLE duck_routes AS
-SELECT rank() OVER (ORDER BY pct_late DESC) AS rank, route, trains_operated, pct_late
+SELECT rank() OVER (ORDER BY pct_late DESC) AS rank, route, trains_operated, pct_late,
+       late_over_15, pct_late_over_15, rank() OVER (ORDER BY pct_late_over_15 DESC) AS rank_over_15
 FROM (
     SELECT departure_station || ' - ' || arrival_station AS route,
-           sum(operated) AS trains_operated, 100.0 * sum(late) / sum(operated) AS pct_late
+           sum(operated) AS trains_operated, 100.0 * sum(late) / sum(operated) AS pct_late,
+           sum(late15) AS late_over_15, 100.0 * sum(late15) / sum(operated) AS pct_late_over_15
     FROM clean WHERE year = 2025 AND service = 'National'
     GROUP BY route HAVING sum(operated) >= getvariable('min_trains'));
 
@@ -112,10 +116,12 @@ CREATE OR REPLACE TEMP TABLE diff_routes AS
 SELECT coalesce(d.route, s.route) AS key,
        'duckdb=' || CAST(d AS VARCHAR) || ' spark=' || CAST(s AS VARCHAR) AS detail
 FROM duck_routes d
-FULL OUTER JOIN (SELECT rank, route, trains_operated, pct_late
+FULL OUTER JOIN (SELECT rank, route, trains_operated, pct_late, late_over_15, pct_late_over_15, rank_over_15
                  FROM read_parquet(getvariable('base') || '/gold/routes_2025/*.parquet')) s ON d.route = s.route
 WHERE d.route IS NULL OR s.route IS NULL OR d.rank <> s.rank OR d.trains_operated <> s.trains_operated
-   OR differs(d.pct_late, s.pct_late, 0.01);
+   OR differs(d.pct_late, s.pct_late, 0.01)
+   OR d.late_over_15 IS DISTINCT FROM s.late_over_15 OR d.rank_over_15 IS DISTINCT FROM s.rank_over_15
+   OR differs(d.pct_late_over_15, s.pct_late_over_15, 0.01);
 
 -- 5. National departure stations of 2025
 CREATE OR REPLACE TEMP TABLE duck_stations AS
@@ -238,6 +244,17 @@ SELECT year, round(pct_late, 2) AS pct_late, round(pct_cancelled, 2) AS pct_canc
        round(cause_passenger_handling, 2) AS passenger_handling
 FROM duck_yearly WHERE service = 'All' ORDER BY year;
 SELECT n, round(pearson, 3) AS pearson, round(spearman, 3) AS spearman, round(t_pearson, 2) AS t_pearson, round(t_spearman, 2) AS t_spearman FROM duck_corr;
+-- validity of the route ranking (same figures as the line printed by gold.py): top 10 kept under the uniform 15-minute
+-- threshold, Spearman = Pearson on average ranks (rank() gives the smallest rank of a tie group, + (group size - 1) / 2)
+WITH avg_ranks AS (
+    SELECT rank, rank_over_15,
+           rank + (count(*) OVER (PARTITION BY rank) - 1) / 2.0 AS avg_rank,
+           rank_over_15 + (count(*) OVER (PARTITION BY rank_over_15) - 1) / 2.0 AS avg_rank_over_15
+    FROM duck_routes)
+SELECT 'UNIFORM15 ' || count(*) FILTER (WHERE rank <= 10 AND rank_over_15 <= 10) || '/' || count(*) FILTER (WHERE rank <= 10)
+       || ' of the official top 10 stay in the top 10 under the uniform 15-min threshold, Spearman(rank, rank_over_15) = '
+       || round(corr(avg_rank, avg_rank_over_15), 3) || ' over ' || count(*) || ' routes' AS line
+FROM avg_ranks;
 
 CREATE OR REPLACE TEMP TABLE checks AS
 SELECT 1 AS n, 'yearly_punctuality' AS name, (SELECT count(*) FROM duck_yearly) AS compared, (SELECT count(*) FROM diff_yearly) AS differing,

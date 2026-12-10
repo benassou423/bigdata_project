@@ -1,7 +1,8 @@
 """Silver -> gold: the four analytical tables that answer the research question (Spark SQL).
 
   gold/yearly_punctuality               share of late trains per year and service, with cause shares
-  gold/routes_2025                      national routes of 2025 ranked from least to most punctual
+  gold/routes_2025                      national routes of 2025 ranked from least to most punctual (rank), and again with one
+                                        uniform 15-minute threshold (late_over_15, pct_late_over_15, rank_over_15)
   gold/departure_stations_2025          national departure stations of 2025 with their passenger counts
   gold/traffic_delay_correlation_2025   Pearson and Spearman correlation between traffic and pct_late, with a t-test
                                         (t_critical_5pct: two-sided 5% Student t value for n - 2 degrees of freedom)
@@ -79,6 +80,24 @@ def save(df, name):
     df.coalesce(1).write.mode("overwrite").parquet(path("gold", name))
 
 
+def compare_rankings(spark):
+    """Validity check of the route ranking: how many of the official top 10 stay in the top 10 under the uniform 15-minute
+    threshold, and the Spearman correlation between rank and rank_over_15 (Pearson on average ranks, as for the stations)."""
+    spark.read.parquet(path("gold", "routes_2025")).createOrReplaceTempView("routes_2025")
+    n, kept, top10, rho = spark.sql("""
+        WITH ranked AS (
+            SELECT rank, rank_over_15,
+                   rank + (COUNT(*) OVER (PARTITION BY rank) - 1) / 2.0 AS avg_rank,
+                   rank_over_15 + (COUNT(*) OVER (PARTITION BY rank_over_15) - 1) / 2.0 AS avg_rank_over_15
+            FROM routes_2025
+        )
+        SELECT COUNT(*), COUNT_IF(rank <= 10 AND rank_over_15 <= 10), COUNT_IF(rank <= 10), CORR(avg_rank, avg_rank_over_15)
+        FROM ranked
+    """).first()
+    print(f"uniform 15-min threshold: {kept}/{top10} of the official top 10 stay in the top 10; "
+          f"Spearman(rank, rank_over_15) = {rho:.3f} over {n} routes")
+
+
 def main():
     spark = get_spark("project-gold")
     spark.read.parquet(path("silver", "regularite_tgv")).createOrReplaceTempView("regularite")
@@ -130,13 +149,18 @@ def main():
     """)
     save(yearly, "yearly_punctuality")
 
+    # AQST counts a train as late from 5, 10 or 15 minutes depending on the trip length, so the official rank compares routes
+    # with different thresholds. rank_over_15 ranks the same routes on the trains more than 15 minutes late (one threshold
+    # for all, same tie rule: RANK on the unrounded percentage); the comparison is printed right after the table is saved.
     routes = spark.sql(f"""
         WITH per_route AS (
             SELECT route, departure_station, arrival_station,
                    SUM(trains_operated) AS trains_operated,
                    SUM(trains_late_arrival) AS late_arrivals,
                    100.0 * SUM(trains_late_arrival) / SUM(trains_operated) AS pct_late,
-                   SUM(avg_delay_arrival_late_min * trains_late_arrival) / NULLIF(SUM(trains_late_arrival), 0) AS avg_delay_late_trains_min
+                   SUM(avg_delay_arrival_late_min * trains_late_arrival) / NULLIF(SUM(trains_late_arrival), 0) AS avg_delay_late_trains_min,
+                   SUM(late_over_15) AS late_over_15,
+                   100.0 * SUM(late_over_15) / SUM(trains_operated) AS pct_late_over_15
             FROM regularite
             WHERE year = 2025 AND service = 'National'
             GROUP BY route, departure_station, arrival_station
@@ -144,11 +168,14 @@ def main():
         )
         SELECT RANK() OVER (ORDER BY pct_late DESC) AS rank, route, departure_station, arrival_station,
                trains_operated, late_arrivals, ROUND(pct_late, 2) AS pct_late,
-               ROUND(avg_delay_late_trains_min, 1) AS avg_delay_late_trains_min
+               ROUND(avg_delay_late_trains_min, 1) AS avg_delay_late_trains_min,
+               late_over_15, ROUND(pct_late_over_15, 2) AS pct_late_over_15,
+               RANK() OVER (ORDER BY pct_late_over_15 DESC) AS rank_over_15
         FROM per_route
         ORDER BY rank
     """)
     save(routes, "routes_2025")
+    compare_rankings(spark)
 
     # Unrounded statistics per departure station; the correlation below uses them, the saved table is rounded.
     spark.sql("""
