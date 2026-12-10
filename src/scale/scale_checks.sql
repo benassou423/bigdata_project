@@ -39,13 +39,14 @@ WHERE s.base_route IS NULL OR p.route IS NULL OR s.n <> getvariable('factor') OR
    OR s.l15_min IS DISTINCT FROM p.late_over_15 OR s.l15_max IS DISTINCT FROM p.late_over_15
    OR differs(s.p_min, p.pct_late, 0.0001) OR differs(s.p_max, p.pct_late, 0.0001);
 
--- 3. Departure stations (the departure column is not suffixed): trains and late arrivals N times, same pct_late, same traffic link
+-- 3. Departure stations (the departure column is not suffixed): trains, late arrivals and late_over_15 N times, same pct_late, same traffic link
 CREATE OR REPLACE TEMP TABLE diff_stations AS
 SELECT coalesce(s.departure_station, p.departure_station) AS key
 FROM read_parquet(g(getvariable('proj'), 'departure_stations_2025')) p
 FULL OUTER JOIN read_parquet(g(getvariable('scale'), 'departure_stations_2025')) s ON s.departure_station = p.departure_station
 WHERE p.departure_station IS NULL OR s.departure_station IS NULL
    OR s.trains_operated <> getvariable('factor') * p.trains_operated OR s.late_arrivals <> getvariable('factor') * p.late_arrivals
+   OR s.late_over_15 <> getvariable('factor') * p.late_over_15 OR differs(s.pct_late_over_15, p.pct_late_over_15, 0.0001)
    OR differs(s.pct_late, p.pct_late, 0.0001) OR s.total_voyageurs_2025 IS DISTINCT FROM p.total_voyageurs_2025
    OR s.match_method IS DISTINCT FROM p.match_method OR s.matched_stations IS DISTINCT FROM p.matched_stations;
 

@@ -6,7 +6,9 @@
   gold/departure_stations_2025          national departure stations of 2025 with their passenger counts
   gold/traffic_delay_correlation_2025   Pearson and Spearman correlation between traffic and pct_late, with a t-test
                                         (t_critical_5pct: two-sided 5% Student t value for n - 2 degrees of freedom); traffic =
-                                        station passengers (columns pearson, spearman...) and TGV trains_operated (columns *_trains)
+                                        station passengers (columns pearson, spearman...) and TGV trains_operated (columns *_trains),
+                                        against pct_late and against pct_late_over_15 (one 15-minute threshold for every station:
+                                        columns *_over15)
 
 Definitions: a late train is one counted in nb_train_retard_arrivee (late arrival) in the SNCF file;
 pct_late = 100 * late arrivals / operated trains, operated = scheduled - cancelled.
@@ -195,6 +197,8 @@ def main():
                SUM(r.trains_operated) AS trains_operated,
                SUM(r.trains_late_arrival) AS late_arrivals,
                100.0 * SUM(r.trains_late_arrival) / SUM(r.trains_operated) AS pct_late,
+               SUM(r.late_over_15) AS late_over_15,
+               100.0 * SUM(r.late_over_15) / SUM(r.trains_operated) AS pct_late_over_15,
                FIRST(t.total_voyageurs_2025) AS total_voyageurs_2025,
                FIRST(t.match_method) AS match_method,
                FIRST(t.matched_stations) AS matched_stations
@@ -205,7 +209,7 @@ def main():
     """).createOrReplaceTempView("station_stats")
     stations = spark.sql("""
         SELECT departure_station, trains_operated, late_arrivals, ROUND(pct_late, 2) AS pct_late,
-               total_voyageurs_2025, match_method, matched_stations
+               late_over_15, ROUND(pct_late_over_15, 2) AS pct_late_over_15, total_voyageurs_2025, match_method, matched_stations
         FROM station_stats
         ORDER BY pct_late DESC
     """)
@@ -215,7 +219,9 @@ def main():
     # get the average of their ranks. t = r * sqrt((n - 2) / (1 - r^2)) tests r = 0; |t| above the critical value of
     # Student's t for n - 2 degrees of freedom (stored in t_critical_5pct) means significant at 5%.
     # Two measures of traffic against pct_late, same stations: the station passengers (all trains, suburban ones included)
-    # and the TGV-only trains_operated of the station (columns *_trains). Only the displayed columns are rounded.
+    # and the TGV-only trains_operated of the station (columns *_trains). Each is also correlated with pct_late_over_15 (columns
+    # *_over15): the station pct_late mixes the 5, 10 and 15-minute AQST thresholds (hubs serve long trips), the 15-minute share
+    # is uniform. Only the displayed columns are rounded (Pearson to 4 decimals).
     n_stations = spark.sql(f"""
         SELECT COUNT(*) FROM station_stats
         WHERE match_method <> 'unmatched' AND total_voyageurs_2025 IS NOT NULL AND trains_operated >= {MIN_TRAINS}
@@ -224,14 +230,15 @@ def main():
     print(f"n = {n_stations} stations, t critical (two-sided 5%, {n_stations - 2} degrees of freedom) = {t_critical}")
     correlation = spark.sql(f"""
         WITH matched AS (
-            SELECT total_voyageurs_2025 AS traffic, trains_operated AS trains, pct_late
+            SELECT total_voyageurs_2025 AS traffic, trains_operated AS trains, pct_late, pct_late_over_15 AS late15
             FROM station_stats
             WHERE match_method <> 'unmatched' AND total_voyageurs_2025 IS NOT NULL AND trains_operated >= {MIN_TRAINS}
         ), ranked AS (
-            SELECT traffic, trains, pct_late,
+            SELECT traffic, trains, pct_late, late15,
                    RANK() OVER (ORDER BY traffic) + (COUNT(*) OVER (PARTITION BY traffic) - 1) / 2.0 AS rank_traffic,
                    RANK() OVER (ORDER BY trains) + (COUNT(*) OVER (PARTITION BY trains) - 1) / 2.0 AS rank_trains,
-                   RANK() OVER (ORDER BY pct_late) + (COUNT(*) OVER (PARTITION BY pct_late) - 1) / 2.0 AS rank_late
+                   RANK() OVER (ORDER BY pct_late) + (COUNT(*) OVER (PARTITION BY pct_late) - 1) / 2.0 AS rank_late,
+                   RANK() OVER (ORDER BY late15) + (COUNT(*) OVER (PARTITION BY late15) - 1) / 2.0 AS rank_late15
             FROM matched
         ), coefficients AS (
             SELECT COUNT(*) AS n,
@@ -239,37 +246,53 @@ def main():
                    CORR(LN(traffic), pct_late) AS pearson_log_traffic,
                    CORR(rank_traffic, rank_late) AS spearman,
                    CORR(trains, pct_late) AS pearson_trains,
-                   CORR(rank_trains, rank_late) AS spearman_trains
+                   CORR(rank_trains, rank_late) AS spearman_trains,
+                   CORR(traffic, late15) AS pearson_over15,
+                   CORR(rank_traffic, rank_late15) AS spearman_over15,
+                   CORR(trains, late15) AS pearson_trains_over15,
+                   CORR(rank_trains, rank_late15) AS spearman_trains_over15
             FROM ranked
         ), tests AS (
             SELECT *, pearson * SQRT((n - 2) / (1 - pearson * pearson)) AS t_pearson,
                       spearman * SQRT((n - 2) / (1 - spearman * spearman)) AS t_spearman,
                       pearson_trains * SQRT((n - 2) / (1 - pearson_trains * pearson_trains)) AS t_pearson_trains,
-                      spearman_trains * SQRT((n - 2) / (1 - spearman_trains * spearman_trains)) AS t_spearman_trains
+                      spearman_trains * SQRT((n - 2) / (1 - spearman_trains * spearman_trains)) AS t_spearman_trains,
+                      pearson_over15 * SQRT((n - 2) / (1 - pearson_over15 * pearson_over15)) AS t_pearson_over15,
+                      spearman_over15 * SQRT((n - 2) / (1 - spearman_over15 * spearman_over15)) AS t_spearman_over15,
+                      pearson_trains_over15 * SQRT((n - 2) / (1 - pearson_trains_over15 * pearson_trains_over15)) AS t_pearson_trains_over15,
+                      spearman_trains_over15 * SQRT((n - 2) / (1 - spearman_trains_over15 * spearman_trains_over15)) AS t_spearman_trains_over15
             FROM coefficients
         )
         SELECT n AS n_stations,
-               ROUND(pearson, 3) AS pearson, ROUND(t_pearson, 2) AS t_pearson,
+               ROUND(pearson, 4) AS pearson, ROUND(t_pearson, 2) AS t_pearson,
                ABS(t_pearson) > {t_critical} AS significant_5pct_pearson,
                ROUND(spearman, 3) AS spearman, ROUND(t_spearman, 2) AS t_spearman,
                ABS(t_spearman) > {t_critical} AS significant_5pct_spearman,
                ROUND(pearson_log_traffic, 3) AS pearson_log_traffic,
                CAST({t_critical} AS DOUBLE) AS t_critical_5pct,
-               ROUND(pearson_trains, 3) AS pearson_trains, ROUND(t_pearson_trains, 2) AS t_pearson_trains,
+               ROUND(pearson_trains, 4) AS pearson_trains, ROUND(t_pearson_trains, 2) AS t_pearson_trains,
                ABS(t_pearson_trains) > {t_critical} AS significant_5pct_pearson_trains,
                ROUND(spearman_trains, 3) AS spearman_trains, ROUND(t_spearman_trains, 2) AS t_spearman_trains,
-               ABS(t_spearman_trains) > {t_critical} AS significant_5pct_spearman_trains
+               ABS(t_spearman_trains) > {t_critical} AS significant_5pct_spearman_trains,
+               ROUND(pearson_over15, 4) AS pearson_over15, ROUND(t_pearson_over15, 2) AS t_pearson_over15,
+               ABS(t_pearson_over15) > {t_critical} AS significant_5pct_pearson_over15,
+               ROUND(spearman_over15, 3) AS spearman_over15, ROUND(t_spearman_over15, 2) AS t_spearman_over15,
+               ABS(t_spearman_over15) > {t_critical} AS significant_5pct_spearman_over15,
+               ROUND(pearson_trains_over15, 4) AS pearson_trains_over15, ROUND(t_pearson_trains_over15, 2) AS t_pearson_trains_over15,
+               ABS(t_pearson_trains_over15) > {t_critical} AS significant_5pct_pearson_trains_over15,
+               ROUND(spearman_trains_over15, 3) AS spearman_trains_over15, ROUND(t_spearman_trains_over15, 2) AS t_spearman_trains_over15,
+               ABS(t_spearman_trains_over15) > {t_critical} AS significant_5pct_spearman_trains_over15
         FROM tests
     """)
     save(correlation, "traffic_delay_correlation_2025")
-    # the same figures on two lines (the table above is wider than a terminal): station passengers, then TGV trains
+    # the same figures on four lines (the table above is wider than a terminal): station passengers, then TGV trains, each against
+    # pct_late (mixed 5/10/15-minute thresholds) and against pct_late_over_15 (uniform threshold)
     c = correlation.first()
     sig = lambda flag: "significant" if flag else "not significant"
-    print(f"correlation passengers (n={c['n_stations']}): Pearson {c['pearson']} (t {c['t_pearson']}, {sig(c['significant_5pct_pearson'])}), "
-          f"Spearman {c['spearman']} (t {c['t_spearman']}, {sig(c['significant_5pct_spearman'])})")
-    print(f"correlation TGV trains (n={c['n_stations']}): Pearson {c['pearson_trains']} (t {c['t_pearson_trains']}, "
-          f"{sig(c['significant_5pct_pearson_trains'])}), Spearman {c['spearman_trains']} (t {c['t_spearman_trains']}, "
-          f"{sig(c['significant_5pct_spearman_trains'])})")
+    for label, suffix in (("passengers", ""), ("TGV trains", "_trains"), ("passengers, late>15", "_over15"), ("TGV trains, late>15", "_trains_over15")):
+        print(f"correlation {label} (n={c['n_stations']}): Pearson {c['pearson' + suffix]:.4f} (t {c['t_pearson' + suffix]:.2f}, "
+              f"{sig(c['significant_5pct_pearson' + suffix])}), Spearman {c['spearman' + suffix]:.3f} (t {c['t_spearman' + suffix]:.2f}, "
+              f"{sig(c['significant_5pct_spearman' + suffix])})")
     spark.stop()
 
 
