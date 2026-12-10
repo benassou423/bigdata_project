@@ -85,3 +85,16 @@ SELECT minimum_trains, position, route, trains_operated, late_arrivals,
 FROM ranked
 WHERE position <= 5
 ORDER BY minimum_trains, position;
+
+-- The report states that the top five is the same at 1,000 trains as at 500: check it.
+WITH top_five AS (
+    SELECT minimum_trains, route,
+           row_number() OVER (
+               PARTITION BY minimum_trains ORDER BY pct_late DESC, route
+           ) AS position
+    FROM threshold_routes
+)
+SELECT count(*) = 5 AS top5_unchanged_at_1000
+FROM top_five AS a
+JOIN top_five AS b ON b.route = a.route AND b.position = a.position
+WHERE a.minimum_trains = 500 AND b.minimum_trains = 1000 AND a.position <= 5;
