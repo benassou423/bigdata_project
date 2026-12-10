@@ -1,207 +1,116 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<title>TGV punctuality, a medallion pipeline on S3 (Parquet + Iceberg) — Big Data Framework final project</title>
+<html lang="en"><head><meta charset="utf-8">
+<title>TGV punctuality 2018-2025: a medallion pipeline on S3 and Kubernetes</title>
 <style>
-  @page { size: A4; margin: 7mm 11mm 7mm 11mm; }
-  body { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 9pt; line-height: 1.2; color: #111; margin: 0; }
-  h1 { font-size: 14.5pt; margin: 0 0 1mm 0; }
-  h2 { break-after: avoid; font-size: 10.6pt; margin: 3.2mm 0 1.2mm 0; border-bottom: 1px solid #999; padding-bottom: 0.5mm; }
-  p { margin: 0 0 1.4mm 0; text-align: justify; }
-  .meta { color: #333; margin-bottom: 2mm; font-size: 9pt; }
-  table { border-collapse: collapse; width: 100%; margin: 1mm 0 2mm 0; font-size: 9pt; }
-  th, td { border: 1px solid #bbb; padding: 0.6mm 1.2mm; vertical-align: top; }
-  th { background: #eef1f5; text-align: left; }
-  td.n, th.n { text-align: right; white-space: nowrap; }
-  code { font-family: Menlo, Consolas, monospace; font-size: 8.6pt; background: #f3f3f3; padding: 0 0.6mm; white-space: nowrap; }
-  ul { margin: 0 0 1.4mm 0; padding-left: 4.5mm; }
-  li { margin: 0 0 0.5mm 0; }
-  .small { font-size: 9pt; color: #333; }
-  .pb { page-break-before: always; }
-  /* evidence: crops of the evidence/ JPGs (banner + key lines, grey rule = cut), see report/crops/; width in mm keeps one scale */
-  figure { margin: 0 0 1.4mm 0; break-inside: avoid; }
-  .shot { border: 1px solid #999; flex: none; } .shot img { display: block; width: 100%; }
-  figcaption { font-size: 9pt; color: #222; margin-top: 0.3mm; line-height: 1.17; }
-  figure.row { display: flex; gap: 2.5mm; align-items: center; } figure.row figcaption { margin: 0; flex: 1 1 auto; }
-  .side { display: flex; gap: 3mm; align-items: center; } .side .txt { flex: 1 1 56%; } .side .chart { flex: 0 0 41%; width: 41%; }
-  svg text { font-family: "Helvetica Neue", Arial, sans-serif; }
-</style>
-</head>
-<body>
-
-<h1>Punctuality of French high-speed trains (TGV), 2018–2025: a medallion pipeline on S3 (Parquet + Iceberg) and Kubernetes</h1>
-<div class="meta">GARLOT Matisse, ASSOULINE Benjamin — ECE ING4, Big Data Framework, group gr03 (team 6) — December 2026<br>
-Repository: <b>https://github.com/benassou423/bigdata_project</b> — Onyxia namespace and bucket <code>user-b-assouline-ece</code></div>
+@page{size:A4;margin:10mm}
+body{font-family:"Helvetica Neue",Arial,sans-serif;font-size:9.5pt;line-height:1.24;color:#111;margin:0}
+h1{font-size:14.5pt;margin:0 0 1mm}
+h2{font-size:11pt;margin:3mm 0 1mm;border-bottom:1px solid #999;padding-bottom:.3mm;break-after:avoid}
+p{margin:0 0 1.3mm}
+.meta{font-size:9.5pt;color:#333;margin-bottom:1mm}
+table{border-collapse:collapse;width:100%;margin:1mm 0 1.5mm;font-size:8.7pt;line-height:1.18}
+th,td{border:1px solid #bbb;padding:.5mm 1.2mm;vertical-align:top}
+th{background:#eef1f5;text-align:left}
+td.n,th.n{text-align:right;white-space:nowrap}
+code{font-family:Menlo,Consolas,monospace;font-size:8.5pt}
+ul{margin:0 0 1.3mm;padding-left:4.5mm}li{margin:0}
+.side{display:flex;gap:3mm;align-items:center}.side .a{flex:1 1 58%}.side .c{flex:0 0 40%}
+figure{margin:0 0 1.2mm;break-inside:avoid}
+.shot{border:1px solid #999;flex:none}.shot img{display:block;width:100%}
+figcaption{font-size:8.7pt;line-height:1.18;margin-top:.3mm}
+figure.row{display:flex;gap:2.5mm;align-items:center}figure.row figcaption{margin:0}
+svg text{font-family:"Helvetica Neue",Arial,sans-serif}
+</style></head><body>
+<h1>Punctuality of French high-speed trains (TGV), 2018-2025: a medallion pipeline on S3 and Kubernetes</h1>
+<div class="meta">GARLOT Matisse, ASSOULINE Benjamin, ECE ING4 Big Data Framework, group gr03 (team 6), December 2026. Repository: <b>https://github.com/benassou423/bigdata_project</b>. Onyxia namespace and bucket: <code>user-b-assouline-ece</code>. "ev. NN" = screenshot <code>evidence/NN_*.jpg</code>, "log NN" = <code>evidence/logs/NN_*.log</code>.</div>
 
 <h2>1. Problem, dataset and schema</h2>
-<p><b>Problem.</b> Punctuality is what passengers judge a railway on, and the AQST (the French transport quality authority) publishes it for every TGV route. Between 2018 and 2025, what share of operated TGV trains arrived late each year, and which causes dominate? Which national TGV routes were the least punctual in 2025? Are routes leaving the busiest stations more often late? The answers are checkable: aggregates of official monthly counts, recomputed by a second engine (§4).</p>
-<p><b>Dataset.</b> Two public SNCF open data exports under the Open Database License, never used in the course modules,
-first downloaded on 2026-12-08 at 14:12 UTC (manifest) and downloaded again, identical (same sha256), at 17:32 UTC (log 01), by a Kubernetes Job that records size and sha256 (<code>bronze/_manifest.json</code>); the committed copy <code>data/snapshot/</code> has the same sha256. <b>Notation:</b> “log NN” is <code>evidence/logs/NN_*.log</code>, “ev. NN” the screenshot <code>evidence/NN_*.jpg</code>.
-Total raw size <b>3,123,462 bytes (3.12 MB, 2.98 MiB)</b>, inside the required 1–5 MB.</p>
-<table>
-<tr><th>File</th><th>Source (ODbL)</th><th class="n">Bytes</th><th class="n">Rows</th><th>Content and schema</th></tr>
-<tr><td>Régularité mensuelle TGV par liaisons</td><td>SNCF Voyageurs, AQST statistics</td><td class="n">2,909,048</td><td class="n">12,907</td>
-<td>one row per month × service (National / International) × route, 2018-01 to 2026-09, 26 columns (counts of scheduled, cancelled, late trains, mean delays, six cause percentages, comments)</td></tr>
-<tr><td>Fréquentation en gares</td><td>SNCF Gares &amp; Connexions</td><td class="n">214,414</td><td class="n">2,998</td>
-<td>one row per station: name, UIC code, postcode, region, segmentations, 2025 passenger totals</td></tr>
-</table>
-<p class="small">Definitions: operated = scheduled − cancelled; <b>pct_late</b> = late arrivals / operated (AQST thresholds: 5, 10 or 15 min for National rows by trip length, mostly 15 min for International); pct_cancelled = cancelled / scheduled; cause shares = each route-month's six percentages normalised to 100, weighted by its late arrivals.</p>
-<p class="small"><b>Schema</b> (explicit, applied by position; S = string, I = int, D = double). Régularité: <code>date</code> S ('YYYY-MM'), <code>service</code>, <code>gare_depart</code>, <code>gare_arrivee</code> S, <code>duree_moyenne</code> D, trains scheduled / cancelled / late at departure / at arrival / &gt;15, 30, 60 min (<code>nb_train_*</code>) I, five mean delays D, six <code>prct_cause_*</code> D, three free-text <code>commentaire*</code> S. Fréquentation: <code>nom_gare</code>, <code>code_uic_complet</code>, <code>code_postal</code>, two segmentations, <code>direction_regionale_gares</code> S, two 2025 passenger totals D.</p>
+<p><b>Motivation.</b> Punctuality is what passengers judge a railway on, and the transport authority (AQST) publishes it for every TGV route. <b>Questions.</b> (1) Between 2018 and 2025, what share of operated National TGV trains arrived late each year, and which causes dominate? (2) Which routes were the least punctual in 2025? (3) Are routes leaving the busiest stations more often late? Every answer is an aggregate that a second engine recomputes from the raw file (section 4).</p>
+<p><b>Dataset.</b> Two public SNCF open-data exports, Open Database License, not used in the course. Total <b>3,123,462 B (3.12 MB)</b>, within the 1-5 MB limit; downloaded 2026-12-08 (manifest in S3, ev. 01).</p>
+<table><tr><th>File (source)</th><th class="n">Bytes</th><th class="n">Rows</th><th>Schema</th></tr>
+<tr><td>Régularité mensuelle TGV par liaisons (ressources.data.sncf.com, dataset <code>regularite-mensuelle-tgv-aqst</code>)</td><td class="n">2,909,048</td><td class="n">12,907</td><td>1 row = month x service (National / International) x route, 2018-01 to 2026-09, 26 columns: month (text), service, departure and arrival station, mean duration, counts of scheduled, cancelled, late (departure, arrival, over 15, 30, 60 min) trains, mean delays, 6 cause percentages, 3 comments</td></tr>
+<tr><td>Fréquentation en gares (dataset <code>frequentation-gares</code>)</td><td class="n">214,414</td><td class="n">2,998</td><td>1 row = station: name, UIC code, postcode, region, 2025 passenger totals</td></tr></table>
+<p>Definitions: operated = scheduled - cancelled; % late = late arrivals / operated; cause shares = the six percentages of each route-month, normalised to 100 and weighted by its late arrivals.</p>
 
-<h2>2. Processing workflow and technical choices</h2>
-<svg width="92%" style="display:block;margin:0 auto" viewBox="0 0 980 252" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Pipeline diagram">
-  <defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#333"/></marker></defs>
-  <style>.b{fill:#fff;stroke:#333;stroke-width:1.2}.s{fill:#eef4fb;stroke:#2b5b8a;stroke-width:1.2}.k{fill:#f4f8ee;stroke:#4d7a2a;stroke-width:1.2}.t{font-size:12px}.h{font-size:12.5px;font-weight:bold}.l{stroke:#333;stroke-width:1.3;marker-end:url(#a);fill:none}</style>
-  <rect class="b" x="5" y="30" width="125" height="70" rx="6"/><text class="h" x="15" y="50">SNCF open data</text><text class="t" x="15" y="68">CSV export API</text><text class="t" x="15" y="86">2 files, 3.12 MB</text>
-  <rect class="k" x="160" y="22" width="150" height="86" rx="6"/><text class="h" x="170" y="42">K8s Job ingest-bronze</text><text class="t" x="170" y="60">aws-cli 2.43.4, curl</text><text class="t" x="170" y="78">size + sha256 checks</text><text class="t" x="170" y="96">manifest.json</text>
-  <rect class="s" x="340" y="30" width="125" height="70" rx="6"/><text class="h" x="350" y="50">S3 bronze</text><text class="t" x="350" y="68">raw CSV (as is)</text><text class="t" x="350" y="86">+ manifest</text>
-  <rect class="k" x="495" y="22" width="150" height="86" rx="6"/><text class="h" x="505" y="42">K8s Job spark-silver</text><text class="t" x="505" y="60">PySpark 4.1.1</text><text class="t" x="505" y="78">explicit schema, DQ,</text><text class="t" x="505" y="96">dedup, station mapping</text>
-  <rect class="s" x="675" y="5" width="140" height="56" rx="6"/><text class="h" x="685" y="25">S3 silver</text><text class="t" x="685" y="42">Parquet by year +</text><text class="t" x="685" y="56">stations, DQ summary</text>
-  <rect class="s" x="675" y="72" width="140" height="44" rx="6"/><text class="h" x="685" y="92">S3 quarantine</text><text class="t" x="685" y="108">73 rows + reason</text>
-  <rect class="k" x="845" y="5" width="130" height="56" rx="6"/><text class="h" x="855" y="25">K8s Job spark-gold</text><text class="t" x="855" y="42">Spark SQL</text><text class="t" x="855" y="56">4 gold tables</text>
-  <rect class="s" x="845" y="130" width="130" height="56" rx="6"/><text class="h" x="855" y="150">S3 gold</text><text class="t" x="855" y="167">Parquet: answers</text><text class="t" x="855" y="181">to the question</text>
-  <rect class="k" x="822" y="203" width="153" height="44" rx="6"/><text class="h" x="832" y="222">K8s Job spark-iceberg</text><text class="t" x="832" y="238">4 tables, snapshots</text>
-  <rect class="s" x="560" y="203" width="235" height="44" rx="6"/><text class="h" x="570" y="222">S3 iceberg/ (Hadoop catalog)</text><text class="t" x="570" y="238">DuckDB iceberg_scan: same checksum</text>
-  <path class="l" d="M910,186 L910,201"/><path class="l" d="M820,225 L797,225"/><path class="l" d="M640,201 L640,195"/>
-  <rect class="b" x="495" y="135" width="290" height="58" rx="6"/><text class="h" x="505" y="155">DuckDB verification (VS Code pod)</text><text class="t" x="505" y="172">recomputes the gold figures from the RAW CSV,</text><text class="t" x="505" y="187">compares (0.01 pt / 0.001) + sha256 snapshot</text>
-  <path class="l" d="M130,65 L158,65"/><path class="l" d="M310,65 L338,65"/><path class="l" d="M465,65 L493,65"/>
-  <path class="l" d="M645,50 L673,35"/><path class="l" d="M645,80 L673,92"/><path class="l" d="M815,33 L843,33"/><path class="l" d="M910,61 L910,128"/>
-  <path class="l" d="M402,100 L402,164 L493,164"/><path class="l" d="M843,158 L787,162"/>
-  <text class="t" x="5" y="135">Orchestration: src/run_pipeline.sh</text><text class="t" x="5" y="152">ingest → silver → gold → verify,</text><text class="t" x="5" y="169">one log per step, every step idempotent</text><text class="t" x="5" y="186">(overwrite), runs on a pushed commit</text>
+<h2>2. Workflow and technical choices</h2>
+<svg viewBox="0 0 740 232" xmlns="http://www.w3.org/2000/svg" style="width:100%;display:block">
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#333"/></marker></defs>
+<style>.s{fill:#eef4fb;stroke:#2b5b8a;stroke-width:1.2}.k{fill:#f1f7ea;stroke:#4d7a2a;stroke-width:1.2}.b{fill:#fff;stroke:#333;stroke-width:1.2}.d{fill:#fff6e5;stroke:#a86b00;stroke-width:1.2}.t{font-size:11.5px}.h{font-size:11.5px;font-weight:bold}.l{stroke:#333;stroke-width:1.3;marker-end:url(#a);fill:none}.q{stroke:#a86b00;stroke-width:1.2;stroke-dasharray:4 3;marker-end:url(#a);fill:none}</style>
+<rect class="b" x="2" y="12" width="108" height="56" rx="5"/><text class="h" x="9" y="30">SNCF open data</text><text class="t" x="9" y="45">2 CSV, 3.12 MB</text><text class="t" x="9" y="59">ODbL</text>
+<rect class="k" x="138" y="6" width="130" height="68" rx="5"/><text class="h" x="145" y="24">Job ingest-bronze</text><text class="t" x="145" y="39">or step snapshot</text><text class="t" x="145" y="53">(data/snapshot/)</text><text class="t" x="145" y="67">size + sha256</text>
+<rect class="s" x="296" y="12" width="108" height="56" rx="5"/><text class="h" x="303" y="30">S3 bronze</text><text class="t" x="303" y="45">raw CSV + manifest</text>
+<rect class="k" x="432" y="6" width="150" height="68" rx="5"/><text class="h" x="439" y="24">Job spark-silver</text><text class="t" x="439" y="39">explicit schema, DQ,</text><text class="t" x="439" y="53">dedup, station mapping</text>
+<rect class="s" x="610" y="12" width="128" height="56" rx="5"/><text class="h" x="617" y="30">S3 silver</text><text class="t" x="617" y="45">Parquet by year,</text><text class="t" x="617" y="59">+ quarantine</text>
+<rect class="k" x="610" y="98" width="128" height="56" rx="5"/><text class="h" x="617" y="116">Job spark-gold</text><text class="t" x="617" y="131">4 aggregates, ranks,</text><text class="t" x="617" y="145">correlations</text>
+<rect class="s" x="432" y="98" width="150" height="56" rx="5"/><text class="h" x="439" y="116">S3 gold (Parquet)</text><text class="t" x="439" y="131">yearly, routes,</text><text class="t" x="439" y="145">stations, correlation</text>
+<rect class="k" x="296" y="98" width="108" height="56" rx="5"/><text class="h" x="303" y="116">Job spark-iceberg</text><text class="t" x="303" y="131">copy of the 4</text><text class="t" x="303" y="145">gold tables</text>
+<rect class="s" x="138" y="98" width="130" height="56" rx="5"/><text class="h" x="145" y="116">S3 Iceberg gold</text><text class="t" x="145" y="131">snapshots, time</text><text class="t" x="145" y="145">travel, rollback</text>
+<rect class="d" x="2" y="92" width="108" height="70" rx="5"/><text class="h" x="9" y="110">DuckDB (pod)</text><text style="font-size:10.5px" x="9" y="126">bronze: recompute</text><text style="font-size:10.5px" x="9" y="140">gold: compare, OK</text><text style="font-size:10.5px" x="9" y="154">Iceberg: checksum</text>
+<path class="l" d="M110,40 H136"/><path class="l" d="M268,40 H294"/><path class="l" d="M404,40 H430"/><path class="l" d="M582,40 H608"/><path class="l" d="M674,68 V96"/><path class="l" d="M608,126 H584"/><path class="l" d="M432,126 H406"/><path class="l" d="M296,126 H270"/>
+<path class="q" d="M138,126 H112"/><path class="l" d="M330,68 V86 H56 V90"/><text style="font-size:10px" x="150" y="83">recompute</text><path class="l" d="M507,154 V169 H56 V164"/><text style="font-size:10px" x="150" y="166">compare</text>
+<rect x="2" y="176" width="736" height="52" rx="5" fill="#fafafa" stroke="#999" stroke-dasharray="4 3"/>
+<text class="h" x="10" y="193">Side branch (outside the verified tables)</text>
+<text class="t" x="10" y="208">bench/ = copy of bronze: Spark vs DuckDB x3, Parquet vs CSV, small files, schema (Job spark-bench-schema).</text>
+<text class="t" x="10" y="222">scale_x10/, scale_x100/ = replicated CSV through the same silver and gold Jobs, then 5 DuckDB checks.</text>
 </svg>
-<p><b>Alternatives considered, with our own measurements</b> (all on Onyxia, logs in <code>evidence/logs/</code>; single runs unless a median is stated):</p>
-<table style="table-layout:fixed">
-<colgroup><col style="width:17%"><col style="width:15%"><col style="width:41%"><col style="width:27%"></colgroup>
-<tr><th>Decision</th><th>Alternative</th><th>Measured fact</th><th>Verdict</th></tr>
-<tr><td>Spark as K8s Jobs (2 CPU / 2000Mi)</td><td>spark-submit in the VS Code pod</td><td>the pod already holds 1.0 GB of its 2000Mi; a 512m driver is <code>Killed</code> (log 06)</td><td>Jobs</td></tr>
-<tr><td>Parquet (snappy) in silver</td><td>keep CSV</td><td>2,909,048 B → 1,245,180 B in 11 objects: 42.8 % (log 05, ev. 08)</td><td>Parquet, typed, columnar</td></tr>
-<tr><td>One file per year (<code>repartition</code>)</td><td>plain <code>partitionBy</code></td><td>74 objects (72 files) vs 11 (9 files) for the same data (log 06)</td><td>repartition: fewer, larger objects (no timing claim)</td></tr>
-<tr><td>Explicit schema</td><td><code>inferSchema</code></td><td>0.69 s vs 1.68 s, median of 3 (2.4×); infers '2018-01' as a timestamp (log 05, ev. 08)</td><td>explicit: one pass, exact types</td></tr>
-<tr><td>Spark for the pipeline</td><td>DuckDB alone</td><td>1×: Spark silver+gold 132.20 s (median of 3) vs DuckDB all checks 8.57 s; ×100: Spark 241.97 s vs DuckDB yearly table 12.9 s (not like for like, §5). Spark memory peak 1,217 → 1,603 MiB for 10× more data (log 10)</td><td><b>DuckDB alone would be enough at 3 MB and at 300 MB.</b> Spark is kept as the course's distributed engine, for scale-out beyond one pod: <b>assumption, not tested here</b> (every run was single-pod, <code>local[2]</code>). DuckDB is the verifier</td></tr>
-
-<tr><td>Gold also as Iceberg (Hadoop catalog on S3)</td><td>Parquet only</td><td>4 tables, 2 snapshots each: data 21,852 B vs 25,026 B Parquet, but 32 metadata files of 154,481 B (6.2×); DuckDB <code>iceberg_scan</code> gives the same checksum; the first snapshot reads back the same rows (the second write repeats them) (log 09, ev. 10)</td><td>kept beside Parquet as a second readable format; no benefit measured (restoring changed data not tested); Parquet is the verified reference</td></tr>
-
-<tr><td>No service layer</td><td>Hop; Trino + Polaris</td><td>Hop 2 CPU / 2000Mi; Trino + Polaris + PostgreSQL 1.75 CPU / 2068Mi of limits (log 06)</td><td>rejected: VS Code (2 CPU) + one Job (2 CPU) fill the 4-CPU quota (ev. 07)</td></tr>
-</table>
+<p style="margin-top:1.5mm"><b>Why this design.</b> Medallion zones (bronze raw, silver typed and cleaned, gold aggregates) keep every step re-runnable. Each Spark step is a Kubernetes Job with the pod limit of the quota (2 CPU, 2000Mi). DuckDB, a different engine, recomputes the results from the raw CSV. Alternatives, each with our measurement (Onyxia, ev. 08 and logs 05, 06, 09, 10):</p>
+<table style="table-layout:fixed"><colgroup><col style="width:22%"><col style="width:46%"><col style="width:32%"></colgroup>
+<tr><th>Choice vs alternative</th><th>Measured fact</th><th>Verdict</th></tr>
+<tr><td>Spark Jobs vs spark-submit in the VS Code pod</td><td>pod limit 2000Mi, 1.0 GB already used; a 512m driver was <code>Killed</code> (log 06, 2026-12-08)</td><td>Jobs</td></tr>
+<tr><td>Parquet vs CSV</td><td>2,909,048 B to 1,245,187 B, 42.8 % (ev. 08)</td><td>Parquet</td></tr>
+<tr><td>One file per year vs plain <code>partitionBy</code></td><td>9 objects vs 72 for the same data (log 05)</td><td>repartition by year</td></tr>
+<tr><td>Explicit schema vs <code>inferSchema</code></td><td>0.71 s vs 1.74 s, median of 3; inference reads "2018-01" as a timestamp (log 05)</td><td>explicit</td></tr>
+<tr><td>Spark vs DuckDB</td><td>1x: 136.95 s vs 8.49 s (median of 3, DuckDB with all checks). x100: 246.04 s (9 outputs) vs 12.5 s (yearly table only, not like for like)</td><td><b>DuckDB is the better engine at this size</b> (single node). Spark kept as the course engine: bounded memory (1,277 to 1,609 MiB for 10x the rows, 4 gold tables + quarantine in a 2000Mi pod). DuckDB verifies</td></tr>
+<tr><td>Iceberg vs plain Parquet (gold)</td><td>cost: 59,984 B of metadata for 23,616 B of data at first write; 35 metadata objects, 164,151 B after 3 commits (ev. 05). Gain: DELETE, then <code>VERSION AS OF</code> v1 gives 27 rows back, then rollback (ev. 10)</td><td>kept beside Parquet for snapshots, time travel, rollback</td></tr>
+<tr><td>Hop, Trino + Polaris</td><td>Trino 1 CPU / 1300Mi, Polaris 500m / 512Mi, PostgreSQL 250m / 256Mi: no room beside VS Code (2 CPU) and one Job (2 CPU) in a 4 CPU / 4Gi quota (log 06, ev. 07)</td><td>rejected</td></tr></table>
 
 <h2>3. Data quality issues and processing</h2>
-<p>Every rule is counted by Spark in <code>silver/_dq_summary</code> (log 02, ev. 03). Blocking rules send the row to <code>quarantine/</code> with a <code>dq_reason</code>; the others become flag columns. DuckDB re-implements the blocking rules and the dedup key and checks the row counts; counts the summary does not show (351, 50, 42 pairs, …) come from <code>src/verify/report_facts.sql</code> (log 07).</p>
-<table>
-<colgroup><col style="width:40%"><col style="width:9%"><col style="width:51%"></colgroup>
-<tr><th>Issue (real example)</th><th class="n">Rows</th><th>Processing</th></tr>
-<tr><td>UTF-8 BOM before the first header (U+FEFF before <code>date</code>); 351 comments contain line breaks inside quotes</td><td class="n">all / 351</td>
-<td>explicit schema by position, <code>multiLine</code>, quote/escape <code>"</code>: 12,907 rows, 0 unparseable month, 0 parse failures in 19 numeric columns</td></tr>
-<tr><td>No scheduled train (<code>nb_train_prevu = 0</code>), e.g. 2020-04 PARIS MONTPARNASSE→ST MALO: 0 scheduled, 8 cancelled; 50 of them in April 2020 (lockdown)</td><td class="n">73</td><td>quarantine (rule <code>no_scheduled_train</code>); the same 73 rows also have cancellations &gt; scheduled (63), late arrivals &gt; operated (63) and a zero mean duration: 0 left in silver</td></tr>
-<tr><td>Six cause percentages not summing to 100 (±1), e.g. 2018-03 MARSEILLE→TOURCOING all 0.0</td><td class="n">281 (208 kept)</td><td>flag; shares normalised per row before weighting (2018 summed to 97.1 % without it)</td></tr>
-<tr><td>Inconsistent counts: trains &gt;15 min late &gt; late trains, e.g. 2018-01 GRENOBLE→PARIS LYON 25 vs 23; negative mean delay of late trains, e.g. 2019-11 NIMES→PARIS LYON −40.1 min</td><td class="n">31 / 2</td><td>flags <code>dq_late15_gt_late</code>, <code>dq_negative_mean_delay</code>; kept (negative delays not used in rates)</td></tr>
-<tr><td>Same month and route listed twice: 42 pairs in 2025-07/08/09, e.g. PARIS LYON→DIJON VILLE in 2025-07: 194 International trains and 217 National trains</td><td class="n">84</td>
-<td>not duplicates: in 2025-07 to 09, 14 domestic routes per month are listed under both services (and PARIS LYON↔BARCELONA becomes National in 2025-10). Key = (month, service, route): 0 duplicates (a <code>row_number()</code> rule stays in place). Rows kept, but <b>International 2025 is not comparable</b> with earlier years: operated trains 20,629 (2024) → 28,362 (2025, +37 %), <code>late_over_15</code> 4,905 ≠ late arrivals 5,133 (log 03). BARCELONA (190 trains, unmatched station) stays out of the ranking only through the 500-train threshold</td></tr>
-<tr><td>Station names differ between files (<code>PARIS LYON</code> vs <code>Paris Gare de Lyon</code>, <code>LILLE</code> = Flandres + Europe)</td><td class="n">51 stations</td>
-<td>normalisation (accents, case, SAINT→ST) matches 37; 13 mapped with <code>src/config/station_mapping_manual.csv</code> (14 stations listed, PARIS VAUGIRARD has no 2025 national departure); 1 unmatched (BARCELONA). The job fails on an unknown or reused mapping</td></tr>
-</table>
-<p>Result: 12,907 rows read → <b>12,834 rows in silver</b>, 73 in quarantine, 0 duplicates.</p>
+<p>Spark counts every rule in <code>silver/_dq_summary</code> (ev. 03); blocking rules send rows to <code>quarantine/</code>, the others become flag columns. 12,907 rows read, <b>12,834 in silver</b>, 73 quarantined, 0 duplicate keys (log 02, log 07).</p>
+<table style="table-layout:fixed"><colgroup><col style="width:49%"><col style="width:10%"><col style="width:41%"></colgroup>
+<tr><th>Issue and real example</th><th class="n">Rows</th><th>Processing</th></tr>
+<tr><td>UTF-8 BOM before the first header (whole file); comments with line breaks inside quotes (351 rows)</td><td class="n">351</td><td>explicit schema by position, <code>multiLine</code>; 0 unparseable month, 0 failures in 19 numeric columns</td></tr>
+<tr><td>No scheduled train, e.g. 2020-04 Paris Montparnasse - St-Malo: 0 scheduled, 8 cancelled (50 of the 73 are April 2020)</td><td class="n">73</td><td>quarantine; 63 also have cancellations above scheduled</td></tr>
+<tr><td>Cause percentages not summing to 100, e.g. 2018-03 Marseille - Tourcoing: all 0.0</td><td class="n">281</td><td>flag: 73 of them are quarantined anyway, 208 kept; shares normalised to 100 (without it the 2018 cause shares sum to 97.1 %)</td></tr>
+<tr><td>Late over 15 min above late trains, e.g. 2018-01 Grenoble - Paris Lyon: 25 vs 23; negative mean delay, e.g. 2019-11 Nîmes - Paris Lyon: -40.1 min</td><td class="n">31 / 2</td><td>flags, rows kept; negative delays not used</td></tr>
+<tr><td>2025-01 to 03: trains over 60 min late above trains over 30 min late, e.g. International FRANCFORT - PARIS EST 2025-01: over 15 = 27, over 30 = 0, over 60 = 18; negative over-30 counts, e.g. LAUSANNE - PARIS LYON 2025-01: -4</td><td class="n">354 / 43</td><td>not flagged; the 30 and 60 min columns are unreliable for 2025 and not used</td></tr>
+<tr><td>Month and route seen twice: 42 pairs in 2025-07 to 09, e.g. Paris Lyon - Dijon: 194 International and 217 National trains</td><td class="n">84</td><td>not duplicates (two services): key includes service, 0 duplicates; both kept</td></tr>
+<tr><td>Station names differ between files (<code>PARIS LYON</code> vs "Paris Gare de Lyon")</td><td class="n">51</td><td>37 matched by normalisation, 13 by a mapping file, 1 unmatched (Barcelona)</td></tr></table>
 
 <h2>4. Results, verification and limitations</h2>
-<p><b>Yearly punctuality</b>, <b>National</b> service (gold <code>yearly_punctuality</code>, log 03, ev. 04; 2026* = January to September). International is not used: its thresholds differ and its 2025 series is shifted (§3).</p>
-<table>
-<tr><th>Year</th><th class="n">% late National</th><th class="n">% cancelled</th><th class="n">External</th><th class="n">Infra.</th><th class="n">Traffic mgt</th><th class="n">Rolling stock</th><th class="n">Station</th><th class="n">Passengers</th></tr>
-<tr><td>2018</td><td class="n"><b>17.75</b></td><td class="n">7.75</td><td class="n">25.97</td><td class="n">23.73</td><td class="n">21.13</td><td class="n">20.34</td><td class="n">5.41</td><td class="n">3.43</td></tr>
-<tr><td>2019</td><td class="n"><b>13.78</b></td><td class="n">2.66</td><td class="n">25.15</td><td class="n">23.95</td><td class="n">22.91</td><td class="n">17.90</td><td class="n">6.32</td><td class="n">3.78</td></tr>
-<tr><td>2020</td><td class="n"><b>12.39</b></td><td class="n">5.06</td><td class="n">25.46</td><td class="n">29.99</td><td class="n">19.27</td><td class="n">15.78</td><td class="n">6.39</td><td class="n">3.11</td></tr>
-<tr><td>2021</td><td class="n"><b>11.33</b></td><td class="n">4.39</td><td class="n">25.08</td><td class="n">19.16</td><td class="n">14.86</td><td class="n">16.10</td><td class="n">8.68</td><td class="n">16.12</td></tr>
-<tr><td>2022</td><td class="n"><b>14.23</b></td><td class="n">1.55</td><td class="n">18.84</td><td class="n">18.17</td><td class="n">21.89</td><td class="n">21.39</td><td class="n">8.65</td><td class="n">11.07</td></tr>
-<tr><td>2023</td><td class="n"><b>14.65</b></td><td class="n">3.43</td><td class="n">16.63</td><td class="n">21.15</td><td class="n">22.30</td><td class="n">20.50</td><td class="n">9.75</td><td class="n">9.67</td></tr>
-<tr><td>2024</td><td class="n"><b>13.76</b></td><td class="n">0.99</td><td class="n">17.02</td><td class="n">22.22</td><td class="n">23.50</td><td class="n">18.18</td><td class="n">9.10</td><td class="n">9.97</td></tr>
-<tr><td>2025</td><td class="n"><b>14.84</b></td><td class="n">0.70</td><td class="n">18.67</td><td class="n">21.27</td><td class="n">24.65</td><td class="n">17.96</td><td class="n">9.18</td><td class="n">8.28</td></tr>
-<tr><td>2026*</td><td class="n"><b>18.50</b></td><td class="n">1.32</td><td class="n" style="color:#777;font-style:italic">29.06</td><td class="n" style="color:#777;font-style:italic">11.05</td><td class="n" style="color:#777;font-style:italic">10.53</td><td class="n" style="color:#777;font-style:italic">20.90</td><td class="n" style="color:#777;font-style:italic">19.72</td><td class="n">8.74</td></tr>
-</table>
-<p class="small">National; the six cause shares are % of late trains (external, infrastructure, traffic management, rolling stock, station, passenger handling). <b>The 2026* causes (grey) are a series break and are not compared with earlier years:</b> in May–September 2026 infrastructure + traffic management are 9.5 % of late trains (41.2 % in January–April 2026, 45.9 % in 2025) and station 26.3 % (9.0 % in January–April); 12 National rows of 2026 have causes not summing to 100 (3 at 0). A change in cause coding is likely but cannot be proved here; the late rate 18.50 % is the highest of the series (FACT 29–32 of <code>report_facts.sql</code>, computed on <code>data/snapshot/</code>; not in log 07).</p>
-<div class="side"><div class="txt">
-<p>Over 2018–2025, about <b>one National TGV in seven</b> arrives late (from 11.33 % in 2021 to 17.75 % in 2018); cancellations fell from 7.75 %
-in 2018 to 0.70 % in 2025 (2018 peak in April, 11,841 cancelled trains, all services: the rolling strike of spring 2018; April 2021, a lockdown month, is close with 11,611; log 07). No single cause dominates: external causes, infrastructure, traffic management and
-rolling stock each explain 16.63–24.65 % of late trains in 2022–2025, and passenger handling peaked in 2021 (16.1 %).
-</p>
-</div>
-<svg class="chart" viewBox="0 0 330 168" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="National yearly percent late and percent cancelled, 2018 to 2025">
-<line x1="30" y1="130.0" x2="318" y2="130.0" stroke="#ddd" stroke-width="0.7"/><text x="26" y="133.0" font-size="9" text-anchor="end" fill="#444">0</text>
-<line x1="30" y1="103.0" x2="318" y2="103.0" stroke="#ddd" stroke-width="0.7"/><text x="26" y="106.0" font-size="9" text-anchor="end" fill="#444">5</text>
-<line x1="30" y1="76.0" x2="318" y2="76.0" stroke="#ddd" stroke-width="0.7"/><text x="26" y="79.0" font-size="9" text-anchor="end" fill="#444">10</text>
-<line x1="30" y1="49.0" x2="318" y2="49.0" stroke="#ddd" stroke-width="0.7"/><text x="26" y="52.0" font-size="9" text-anchor="end" fill="#444">15</text>
-<line x1="30" y1="22.0" x2="318" y2="22.0" stroke="#ddd" stroke-width="0.7"/><text x="26" y="25.0" font-size="9" text-anchor="end" fill="#444">20</text>
-<text x="30.0" y="143" font-size="9" text-anchor="middle" fill="#444">2018</text>
-<text x="71.1" y="143" font-size="9" text-anchor="middle" fill="#444">2019</text>
-<text x="112.3" y="143" font-size="9" text-anchor="middle" fill="#444">2020</text>
-<text x="153.4" y="143" font-size="9" text-anchor="middle" fill="#444">2021</text>
-<text x="194.6" y="143" font-size="9" text-anchor="middle" fill="#444">2022</text>
-<text x="235.7" y="143" font-size="9" text-anchor="middle" fill="#444">2023</text>
-<text x="276.9" y="143" font-size="9" text-anchor="middle" fill="#444">2024</text>
-<text x="318.0" y="143" font-size="9" text-anchor="middle" fill="#444">2025</text>
-<polyline points="30.0,34.2 71.1,55.6 112.3,63.1 153.4,68.8 194.6,53.2 235.7,50.9 276.9,55.7 318.0,49.9" fill="none" stroke="#1f5f9e" stroke-width="1.6"/>
-<circle cx="30.0" cy="34.2" r="2.2" fill="#1f5f9e"/><text x="35" y="31" font-size="8" text-anchor="start" fill="#1f5f9e">17.8</text>
-<circle cx="71.1" cy="55.6" r="2.2" fill="#1f5f9e"/><text x="71.1" y="51.1" font-size="8" text-anchor="middle" fill="#1f5f9e">13.8</text>
-<circle cx="112.3" cy="63.1" r="2.2" fill="#1f5f9e"/><text x="112.3" y="58.6" font-size="8" text-anchor="middle" fill="#1f5f9e">12.4</text>
-<circle cx="153.4" cy="68.8" r="2.2" fill="#1f5f9e"/><text x="153.4" y="64.3" font-size="8" text-anchor="middle" fill="#1f5f9e">11.3</text>
-<circle cx="194.6" cy="53.2" r="2.2" fill="#1f5f9e"/><text x="194.6" y="48.7" font-size="8" text-anchor="middle" fill="#1f5f9e">14.2</text>
-<circle cx="235.7" cy="50.9" r="2.2" fill="#1f5f9e"/><text x="235.7" y="46.4" font-size="8" text-anchor="middle" fill="#1f5f9e">14.7</text>
-<circle cx="276.9" cy="55.7" r="2.2" fill="#1f5f9e"/><text x="276.9" y="51.2" font-size="8" text-anchor="middle" fill="#1f5f9e">13.8</text>
-<circle cx="318.0" cy="49.9" r="2.2" fill="#1f5f9e"/><text x="318.0" y="45.4" font-size="8" text-anchor="middle" fill="#1f5f9e">14.8</text>
-<polyline points="30.0,88.2 71.1,115.6 112.3,102.7 153.4,106.3 194.6,121.6 235.7,111.5 276.9,124.7 318.0,126.2" fill="none" stroke="#b23a2e" stroke-width="1.6"/>
-<circle cx="30.0" cy="88.2" r="2.2" fill="#b23a2e"/><text x="30.0" y="98.7" font-size="8" text-anchor="middle" fill="#b23a2e">7.8</text>
-<circle cx="71.1" cy="115.6" r="2.2" fill="#b23a2e"/><text x="71.1" y="126.1" font-size="8" text-anchor="middle" fill="#b23a2e">2.7</text>
-<circle cx="112.3" cy="102.7" r="2.2" fill="#b23a2e"/><text x="112.3" y="113.2" font-size="8" text-anchor="middle" fill="#b23a2e">5.1</text>
-<circle cx="153.4" cy="106.3" r="2.2" fill="#b23a2e"/><text x="153.4" y="116.8" font-size="8" text-anchor="middle" fill="#b23a2e">4.4</text>
-<circle cx="194.6" cy="121.6" r="2.2" fill="#b23a2e"/><text x="194.6" y="132.1" font-size="8" text-anchor="middle" fill="#b23a2e">1.6</text>
-<circle cx="235.7" cy="111.5" r="2.2" fill="#b23a2e"/><text x="235.7" y="122.0" font-size="8" text-anchor="middle" fill="#b23a2e">3.4</text>
-<circle cx="276.9" cy="124.7" r="2.2" fill="#b23a2e"/><text x="276.9" y="120.2" font-size="8" text-anchor="middle" fill="#b23a2e">1.0</text>
-<circle cx="318.0" cy="126.2" r="2.2" fill="#b23a2e"/><text x="318.0" y="121.7" font-size="8" text-anchor="middle" fill="#b23a2e">0.7</text>
-<text x="30" y="12" font-size="9.5" font-weight="bold" fill="#111">National, % per year (gold yearly_punctuality)</text>
-<text x="34" y="160" font-size="9" fill="#1f5f9e">■ % late (late arrivals / operated)</text><text x="205" y="160" font-size="9" fill="#b23a2e">■ % cancelled</text>
-</svg></div>
-<p style="text-align:left"><b>Least punctual national routes in 2025</b> (gold <code>routes_2025</code>, log 03, ev. 04; National, 104 routes with ≥ 500 operated trains; best: STRASBOURG→NANTES 7.88 %; Delay = mean arrival delay of the late trains, in min; R15 = rank under a uniform 15-min threshold):</p>
-<table style="width:auto;margin-left:0">
-<tr><th>#</th><th>Route</th><th class="n">% late</th><th class="n">Delay</th><th class="n">R15</th></tr>
-<tr><td>1</td><td>MACON LOCHE → PARIS LYON</td><td class="n">30.58</td><td class="n">33.1</td><td class="n">2</td></tr>
-<tr><td>2</td><td>CHAMBERY CHALLES LES EAUX → PARIS LYON</td><td class="n">28.90</td><td class="n">35.1</td><td class="n">1</td></tr>
-<tr><td>3</td><td>LYON PART DIEU → MARNE LA VALLEE</td><td class="n">26.84</td><td class="n">33.8</td><td class="n">12</td></tr>
-<tr><td>4</td><td>LYON PART DIEU → LILLE</td><td class="n">25.53</td><td class="n">40.9</td><td class="n">4</td></tr>
-<tr><td>5</td><td>LYON PART DIEU → MONTPELLIER</td><td class="n">23.63</td><td class="n">36.3</td><td class="n">14</td></tr>
-<tr><td>6</td><td>LYON PART DIEU → MARSEILLE ST CHARLES</td><td class="n">23.59</td><td class="n">40.0</td><td class="n">10</td></tr>
-<tr><td>7</td><td>MARNE LA VALLEE → LYON PART DIEU</td><td class="n">23.09</td><td class="n">36.4</td><td class="n">18</td></tr>
-<tr><td>8</td><td>ARRAS → PARIS NORD</td><td class="n">22.79</td><td class="n">22.4</td><td class="n">58</td></tr>
-<tr><td>9</td><td>ANNECY → PARIS LYON</td><td class="n">22.67</td><td class="n">38.7</td><td class="n">3</td></tr>
-<tr><td>10</td><td>MARSEILLE ST CHARLES → LILLE</td><td class="n">22.11</td><td class="n">46.2</td><td class="n">5</td></tr>
-</table>
-<p>Eight of the ten worst routes start or end at Lyon Part-Dieu or Paris Gare de Lyon (the south-east axis).</p>
-<p><b>Threshold checks.</b> AQST thresholds depend on trip length (5, 10 or 15 min), so we re-ranked the 104 routes on trains more than 15 min late for every route (gold <code>rank_over_15</code>, <code>pct_late_over_15</code>; logs 03 and 04, ev. 04 and 06; DuckDB recomputes it from the raw CSV, <code>UNIFORM15</code> line). <b>6 of the official top 10 stay in the top 10</b> (Spearman between the two ranks 0.684 over 104 routes): Chambéry becomes 1 (23.82 %), Mâcon 2, Annecy 3, Lyon–Lille 4; the biggest fall is ARRAS → PARIS NORD 8 → 58 (22.79 % → 9.14 %, its late trains average 22.4 min), consistent with lower thresholds on shorter trips. Raising the minimum trains keeps the top five at 1,000 trains (99.36 % of national traffic covered, 99.69 % at 500); at 3,000 trains 57 routes cover 74.72 % and Lyon Part-Dieu → Marne-la-Vallée leads (26.84 %), because Mâcon Loché (2,534 trains) and Chambéry (2,775) fall below 3,000 (ev. 09). <b>Interpretation:</b> the answer to question 2 (the south-east axis is the least punctual) is robust at the top; below it, positions depend on the threshold.</p>
-<p><b>Traffic vs delay</b> (gold <code>traffic_delay_correlation_2025</code>, 49 departure stations with ≥ 500 trains): Pearson r = −0.178 (t = −1.24), Spearman ρ = −0.039 (t = −0.27), <b>neither is significant</b> at 5 % (|t| &lt; 2.0117, 47 degrees of freedom; log 03): no evidence of an association. Paris Nord (263 M passengers) 12.70 %, Paris Lyon (123 M) 12.77 %, but Lyon Part-Dieu (47 M) 20.54 %; with 49 points a weak effect cannot be excluded.</p>
-<p><b>Independent verification.</b> <code>src/verify/verify_duckdb.sql</code> reads the <i>raw</i> bronze CSV with DuckDB, re-implements the blocking rules, dedup key, name normalisation, ranks and correlation, and compares them with the Spark gold tables (27 yearly rows, 104 routes, 51 stations, 68 mapping rows, n, r, ρ, t, row counts): 7 CHECK lines <code>OK</code>, <code>VERIFICATION OK</code> (tolerance 0.01 pt, 0.001 for correlations); the bronze objects keep the manifest sha256 (<code>SNAPSHOT OK</code>; log 04, ev. 06).</p>
-<p><b>Limitations.</b> Monthly aggregates only (no train-level data, no passenger weighting); lateness thresholds differ by trip length (measured above: the ranking below the top is threshold-dependent); a late <i>arrival</i> is attributed to the <i>departure</i> station; attendance is 2025 only and covers all trains (Paris Nord's 263 M passengers include suburban traffic): it was kept for question 3 because it measures demand at the station, but the TGV-only <code>trains_operated</code> per departure station (in gold <code>departure_stations_2025</code>) was not correlated with lateness; the 2026 causes are a series break (above); the manual station mapping (13 stations) is a judgement; 208 kept rows have cause shares not summing to 100; the SNCF export is live, so a new download can change the figures (hence the pinned sha256 and <code>data/snapshot/</code>).</p>
+<p><b>Q1. Yearly punctuality, National service</b> (gold <code>yearly_punctuality</code>, ev. 04). The cause shares are percentages of late trains. International is left out: its late flag is not comparable (in 2021-2024 its late arrivals equal its late-over-15 counts).</p>
+<div class="side"><div class="a">
+<table style="margin:0"><tr><th>Year</th><th class="n">% late</th><th class="n">% canc.</th><th class="n">Ext.</th><th class="n">Infra</th><th class="n">Traffic</th><th class="n">Rolling</th></tr>
+<tr><td>2018</td><td class="n"><b>17.75</b></td><td class="n">7.75</td><td class="n">25.97</td><td class="n">23.73</td><td class="n">21.13</td><td class="n">20.34</td></tr>
+<tr><td>2019</td><td class="n"><b>13.78</b></td><td class="n">2.66</td><td class="n">25.15</td><td class="n">23.95</td><td class="n">22.91</td><td class="n">17.90</td></tr>
+<tr><td>2020</td><td class="n"><b>12.39</b></td><td class="n">5.06</td><td class="n">25.46</td><td class="n">29.99</td><td class="n">19.27</td><td class="n">15.78</td></tr>
+<tr><td>2021</td><td class="n"><b>11.33</b></td><td class="n">4.39</td><td class="n">25.08</td><td class="n">19.16</td><td class="n">14.86</td><td class="n">16.10</td></tr>
+<tr><td>2022</td><td class="n"><b>14.23</b></td><td class="n">1.55</td><td class="n">18.84</td><td class="n">18.17</td><td class="n">21.89</td><td class="n">21.39</td></tr>
+<tr><td>2023</td><td class="n"><b>14.65</b></td><td class="n">3.43</td><td class="n">16.63</td><td class="n">21.15</td><td class="n">22.30</td><td class="n">20.50</td></tr>
+<tr><td>2024</td><td class="n"><b>13.76</b></td><td class="n">0.99</td><td class="n">17.02</td><td class="n">22.22</td><td class="n">23.50</td><td class="n">18.18</td></tr>
+<tr><td>2025</td><td class="n"><b>14.84</b></td><td class="n">0.70</td><td class="n">18.67</td><td class="n">21.27</td><td class="n">24.65</td><td class="n">17.96</td></tr></table></div>
+<div class="c"><svg viewBox="0 0 300 160" xmlns="http://www.w3.org/2000/svg"><line x1="40" x2="285" y1="125.0" y2="125.0" stroke="#ddd"/><text x="34" y="128.0" text-anchor="end" font-size="10.5">0</text><line x1="40" x2="285" y1="97.5" y2="97.5" stroke="#ddd"/><text x="34" y="100.5" text-anchor="end" font-size="10.5">5</text><line x1="40" x2="285" y1="70.0" y2="70.0" stroke="#ddd"/><text x="34" y="73.0" text-anchor="end" font-size="10.5">10</text><line x1="40" x2="285" y1="42.5" y2="42.5" stroke="#ddd"/><text x="34" y="45.5" text-anchor="end" font-size="10.5">15</text><line x1="40" x2="285" y1="15.0" y2="15.0" stroke="#ddd"/><text x="34" y="18.0" text-anchor="end" font-size="10.5">20</text><text x="40" y="140" text-anchor="middle" font-size="10.5">2018</text><text x="74" y="140" text-anchor="middle" font-size="10.5">2019</text><text x="108" y="140" text-anchor="middle" font-size="10.5">2020</text><text x="142" y="140" text-anchor="middle" font-size="10.5">2021</text><text x="176" y="140" text-anchor="middle" font-size="10.5">2022</text><text x="210" y="140" text-anchor="middle" font-size="10.5">2023</text><text x="244" y="140" text-anchor="middle" font-size="10.5">2024</text><text x="278" y="140" text-anchor="middle" font-size="10.5">2025</text>
+<polyline points="40.0,27.4 74.0,49.2 108.0,56.9 142.0,62.7 176.0,46.7 210.0,44.4 244.0,49.3 278.0,43.4" fill="none" stroke="#1f5f9e" stroke-width="1.8"/><polyline points="40.0,82.4 74.0,110.4 108.0,97.2 142.0,100.9 176.0,116.5 210.0,106.1 244.0,119.6 278.0,121.2" fill="none" stroke="#b23a2e" stroke-width="1.8"/><circle cx="40" cy="27.4" r="2.2" fill="#1f5f9e"/><circle cx="74" cy="49.2" r="2.2" fill="#1f5f9e"/><circle cx="108" cy="56.9" r="2.2" fill="#1f5f9e"/><circle cx="142" cy="62.7" r="2.2" fill="#1f5f9e"/><circle cx="176" cy="46.7" r="2.2" fill="#1f5f9e"/><circle cx="210" cy="44.4" r="2.2" fill="#1f5f9e"/><circle cx="244" cy="49.3" r="2.2" fill="#1f5f9e"/><circle cx="278" cy="43.4" r="2.2" fill="#1f5f9e"/><circle cx="40" cy="82.4" r="2.2" fill="#b23a2e"/><circle cx="74" cy="110.4" r="2.2" fill="#b23a2e"/><circle cx="108" cy="97.2" r="2.2" fill="#b23a2e"/><circle cx="142" cy="100.9" r="2.2" fill="#b23a2e"/><circle cx="176" cy="116.5" r="2.2" fill="#b23a2e"/><circle cx="210" cy="106.1" r="2.2" fill="#b23a2e"/><circle cx="244" cy="119.6" r="2.2" fill="#b23a2e"/><circle cx="278" cy="121.2" r="2.2" fill="#b23a2e"/>
+<text x="70" y="21" font-size="11" fill="#1f5f9e" font-weight="bold">% late (National)</text><text x="150" y="104" font-size="11" fill="#b23a2e" font-weight="bold">% cancelled</text>
+<text x="40" y="156" font-size="10" fill="#444">2026 (9 months) not drawn: 18.50 % late, series break</text></svg></div></div>
+<p style="margin-top:1.2mm"><b>Answer.</b> About one National TGV in seven arrives late (11.33 % in 2021 to 17.75 % in 2018, 14.84 % in 2025); cancellations fall from 7.75 % to 0.70 %, with a 2018 peak in April (11,841 cancelled trains, all services, log 07). No single cause dominates: in 2025 traffic management 24.65 %, infrastructure 21.27 %, external 18.67 %, rolling stock 17.96 %; station (9.18 %) and passenger handling (8.28 %) are smaller. <b>2026 series break:</b> the 9 months of 2026 (18.50 % late) are not compared: infrastructure + traffic management are 41.2 % of late trains in January-April but 9.5 % in May-September, and 12 National rows have causes not summing to 100 (log 07). <b>Reading.</b> The 2018 peak matches the April-June 2018 strike (11,841, 8,860 and 5,477 cancelled trains, log 07). 2020-2021 (12.39 %, 11.33 %) coincide with COVID-reduced traffic; April 2021 has 11,611 cancellations. Passenger handling jumps to 16.12 % of late trains in 2021 (3-4 % before): probably a health-measure effect (hypothesis).</p>
+<p><b>Q2. Least punctual routes in 2025</b> (gold <code>routes_2025</code>, 104 National routes with at least 500 trains, ev. 04): Mâcon Loché - Paris Lyon 30.58 % late (775 of 2,534 trains), Chambéry - Paris Lyon 28.90 %, Lyon Part-Dieu - Marne-la-Vallée 26.84 %, Lyon - Lille 25.53 %, Lyon - Montpellier 23.63 %; the best is Strasbourg - Nantes 7.88 %. The order depends on the lateness threshold. With one uniform threshold (late over 15 min) <b>6 of the official top 10 stay in the top 10</b> (Spearman 0.684 over 104 routes, ev. 06) (Arras - Paris Nord 8th to 58th). Raising the minimum trains keeps the same top five at 1,000 trains (102 routes, 99.36 % of trains covered); at 3,000 trains (57 routes, 74.72 %) Mâcon and Chambéry drop out and Lyon - Marne-la-Vallée leads (ev. 09). The answer is robust at the top: the Paris Lyon / Lyon Part-Dieu axis.</p>
+<p><b>Q3. Traffic vs lateness</b> (gold <code>traffic_delay_correlation_2025</code>, 49 departure stations with at least 500 trains, ev. 04). With 2025 passengers (frequentation file): Pearson -0.178 (t = -1.24), Spearman -0.039 (t = -0.27). With TGV trains operated: Pearson -0.178 (t = -1.24), Spearman -0.082 (t = -0.56); the two Pearson values are equal at 3 decimals by coincidence (x10: -0.165 vs -0.162, log 10). The 5 % critical value is 2.01 (47 degrees of freedom): <b>no significant link</b>, busy stations are not more often late.</p>
+<p><b>Independent verification.</b> DuckDB re-implements the quarantine rules, the keys, the name matching, the ranks and the correlations from the <i>raw</i> bronze CSV and compares them with the Spark gold tables: 7 CHECK lines OK (27 yearly rows, 104 routes, 51 stations, 68 mapping rows, correlation, row counts) and the sha256 of the bronze files match the manifest (ev. 06). It also reads the Iceberg table with the same checksum as the Parquet one (ev. 10).</p>
+<p><b>Limitations.</b></p>
+<ul><li>Monthly aggregates only: no train-level data, no passenger weighting; a late arrival is attributed to the departure station.</li>
+<li>49 stations: a weak link cannot be excluded; 13 station matches are a manual judgement. 2026 is partial; International is not analysed.</li>
+<li>The SNCF export is live: a new download may change the figures, hence the pinned sha256 and <code>data/snapshot/</code>.</li></ul>
 
-<h2>5. If the dataset were 100 times larger: measured at ×10 and ×100 through the real Jobs</h2>
-<p>We scaled the raw CSV (header once, rows repeated) and ran the <b>real silver and gold Spark Jobs</b> on it (same image and limits, 2 CPU / 2000Mi, <code>local[2]</code>), then the DuckDB checks (log 10, ev. 11). The arrival station of copy k gets the suffix “ #k”: silver deduplicates on (month, service, departure, arrival), so plain copies would collapse back to 1×.</p>
-<table style="break-inside:avoid">
-<tr><th>Scale</th><th class="n">Rows</th><th class="n">Raw CSV</th><th class="n">Silver, spark-submit</th><th class="n">Gold, spark-submit</th><th class="n">Peak memory (silver / gold)</th><th class="n">Scale checks</th><th class="n">DuckDB, yearly table from raw</th></tr>
-<tr><td style="white-space:nowrap">×1 (bench)</td><td class="n">12,907</td><td class="n">2.9 MB</td><td class="n" colspan="2">132.20 s silver + gold together (job 161.44 s)</td><td class="n">not sampled</td><td class="n">7 verify checks</td><td class="n">0.95 s (all checks 8.57 s)</td></tr>
-<tr><td>×10</td><td class="n">129,070</td><td class="n">29.4 MB</td><td class="n">89.51 s</td><td class="n">62.68 s</td><td class="n">1,217 / 828 MiB</td><td class="n">5/5</td><td class="n">2.3 s</td></tr>
-<tr><td>×100</td><td class="n">1,290,700</td><td class="n">295.8 MB</td><td class="n">166.94 s</td><td class="n">75.03 s</td><td class="n">1,603 / 866 MiB</td><td class="n">5/5</td><td class="n">12.9 s</td></tr>
-</table>
-<p><b>Reading.</b> Every scale passes 5 of 5 scale checks (yearly totals exactly N× those of 1×, N × 104 routes, 51 stations, silver and quarantine rows N×, correlation recomputed) and no Job is OOMKilled (×100 peak 1,603 of 2,000 MiB). Spark silver + gold grows 1.8× for 100× the data (132 → 242 s; at 3 MB fixed costs such as JVM start probably weigh most), DuckDB's yearly table 13.6× (0.95 → 12.9 s), still much faster. DuckDB is the better engine up to ×100; Spark ran only in one pod (<code>local[2]</code>), so no scale-out gain is shown, and the 1× figure is a median on another copy. The correlation moves slightly (n 49 → 50 as one more station reaches 500 trains; r = −0.165, ρ = 0.007, still not significant).</p>
-<p><b>Problems met.</b> The quota <code>count/pods = 8</code> counts finished pods (ev. 07: 8/8), so the ×100 silver Job stayed Pending about 9 min (722.6 s in the cluster for 166.94 s of spark-submit) until a finished Job was deleted. The BOM check of the first version loaded the whole file in memory and would fail at ×100; it now reads 3 bytes.</p>
-<p><b>Beyond ×100.</b> A <code>multiLine</code> CSV is read by one task: split it upstream (a download per year or month), size <code>spark.sql.shuffle.partitions</code> to the data, write Parquet by year and month, and compact Iceberg snapshots. The 4 CPU / 4Gi quota and the 8-pod count bind before the engine; with real data, rankings and the correlation would change (the correlation already moves at ×10 and ×100).</p>
+<h2>5. If the dataset were 100 times larger</h2>
+<p>We replicated the raw CSV and ran the real silver and gold Jobs (same image, 2 CPU / 2000Mi), then DuckDB checks (log 10, ev. 11). Copy k gets " #k" on its arrival station so the dedup keys stay distinct.</p>
+<table><tr><th>Scale</th><th class="n">Rows</th><th class="n">Raw MB</th><th class="n">Silver s</th><th class="n">Gold s</th><th class="n">Peak MiB</th><th class="n">OOM</th><th class="n">Checks</th><th class="n">DuckDB s</th></tr>
+<tr><td>1x (logs 02-04; DuckDB: bench median, log 05)</td><td class="n">12,907</td><td class="n">2.9</td><td class="n">78.80</td><td class="n">65.70</td><td class="n">not sampled</td><td class="n">no</td><td class="n">7/7</td><td class="n">0.89 (8.49 all checks)</td></tr>
+<tr><td>x10</td><td class="n">129,070</td><td class="n">29.4</td><td class="n">88.09</td><td class="n">65.18</td><td class="n">1,277</td><td class="n">no</td><td class="n">5/5</td><td class="n">2.4</td></tr>
+<tr><td>x100</td><td class="n">1,290,700</td><td class="n">295.8</td><td class="n">170.50</td><td class="n">75.54</td><td class="n">1,609</td><td class="n">no</td><td class="n">5/5</td><td class="n">12.5</td></tr></table>
+<p>Silver + gold (single runs) grow 1.7x (144.5 s to 246.04 s) for 100x the data; peak memory, not sampled at 1x, grows from 1,277 to 1,609 MiB for 10x the rows, under the 2000Mi limit; and the yearly totals are exactly N times those of 1x. DuckDB, much faster here, grows 14x on the yearly table.</p>
+<p><b>Beyond x100.</b> A multiLine CSV is read as one task, so the source must be split into many files; silver is already partitioned by year and would add month; Iceberg would give compaction and incremental appends; global rank windows (warned in log 03) would need a partition key; shuffles would call for several executors and a larger quota. <b>Results:</b> on replicated data the yearly rates and the 104 route rankings are identical; only the correlation moves (n 49 to 50, Pearson -0.165, still not significant); real data would add routes and years but not change the method.</p>
 
-<h2>6. Evidence (<code>evidence/</code>, namespace <code>user-b-assouline-ece</code>)</h2>
-<p class="small"><b>Provenance.</b> Final run on Onyxia on 2026-12-10, 14:47–15:21 UTC (commit 3e79066, which read the bronze files uploaded that day); screens 02–11 were printed on 2026-12-10 (13:43, then 15:22–15:26 UTC) by <code>src/show_evidence.sh</code>, 01 is the ingest Job of 2026-12-08. Each crop keeps the banner (namespace, UTC time, commit) and the shell prompt; full screens are in <code>evidence/</code> (grey rule = cut). All are terminal output: no platform page (Onyxia, S3 explorer) is included. Commit-level details: <code>src/README.md</code>. <b>Who did what</b> (74 commits by 2026-12-10: Benjamin ASSOULINE 67, Matisse GARLOT 7, on 2026-12-09): Matisse, threshold sensitivity (ev. 09), its analysis in §4 and one regeneration of the report; Benjamin, pipeline, Jobs, verification, Iceberg, scale tests, benchmarks, report text.</p>
-<figure><div class="shot" style="width:183mm"><img src="crops/01_ingest_job_bronze_upload.jpg"></div><figcaption><b>01</b> · Job <code>ingest-bronze</code> Complete: sizes, sha256, manifest total 3,123,462 bytes (2026-12-08 17:37:05)</figcaption></figure>
-<figure><div class="shot" style="width:154mm"><img src="crops/02_bronze_raw_data_in_s3.jpg"></div><figcaption><b>02</b> · <code>aws s3 ls s3://user-b-assouline-ece/project/bronze/ --recursive --human-readable</code> (2026-12-10 13:43:14)</figcaption></figure>
-<figure class="row"><div class="shot" style="width:148mm"><img src="crops/03_spark_silver_job_and_dq_summary.jpg"></div><figcaption><b>03</b> · Job <code>spark-silver</code>, live Complete 85 s: 12,907 rows read, 12,834 kept, 73 quarantined, 281 cause sums ≠ 100 (15:22:01)</figcaption></figure>
-<figure><div class="shot" style="width:179mm"><img src="crops/04_spark_gold_job_and_results.jpg"></div><figcaption><b>04</b> · Job <code>spark-gold</code>, live Complete 71 s: 2018, 2025 and 2026* rows, 3 of the 10 worst routes, uniform-threshold line, correlation (15:22:25)</figcaption></figure>
-<figure><div class="shot" style="width:180mm"><img src="crops/05_processed_data_in_s3.jpg"></div><figcaption><b>05</b> · <code>aws s3 ls s3://user-b-assouline-ece/project/&lt;zone&gt;/ --recursive</code>, extracts (15:23:26)</figcaption></figure>
-<figure><div class="shot" style="width:180mm"><img src="crops/06_verify_duckdb_snapshot_and_checks.jpg"></div><figcaption><b>06</b> · DuckDB verification from the raw CSV, run live: SNAPSHOT OK, UNIFORM15, 7 CHECK lines, VERIFICATION OK (15:24:22)</figcaption></figure>
-<figure><div class="shot" style="width:180mm"><img src="crops/07_kubernetes_jobs_and_quota.jpg"></div><figcaption><b>07</b> · Kubernetes, live: six Spark Jobs Complete, <code>count/pods</code> 8 of 8 (15:24:43)</figcaption></figure>
-<figure><div class="shot" style="width:177mm"><img src="crops/08_benchmarks.jpg"></div><figcaption><b>08</b> · Benchmarks: reprint of the committed log <code>05_bench.log</code>, not a live trace (15:25:13)</figcaption></figure>
-<figure><div class="shot" style="width:183mm"><img src="crops/09_route_threshold_sensitivity.jpg"></div><figcaption><b>09</b> · Route threshold sensitivity, run live: 104 routes, 0 differences DuckDB vs Spark, coverage at 500, 1,000, 3,000 trains (15:25:23)</figcaption></figure>
-<figure><div class="shot" style="width:183mm"><img src="crops/10_iceberg_tables_and_duckdb_read.jpg"></div><figcaption><b>10</b> · Job <code>spark-iceberg</code>, live Complete 74 s: 4 tables, first snapshot readable (same rows), DuckDB read with the same checksum (15:25:44)</figcaption></figure>
-<figure><div class="shot" style="width:182mm"><img src="crops/11_scale_x100_spark_and_duckdb.jpg"></div><figcaption><b>11</b> · Scale tests: Jobs still on the cluster, Job lines of ×10 and ×100 (peak memory, not OOMKilled), summary table of log 10 (15:25:56)</figcaption></figure>
-</body>
-</html>
+<h2>6. Evidence</h2>
+<p>Logs and screenshots 02-11 come from commit 9e7da04 on 2026-12-10, run in the order bench, silver, gold, sensitivity, iceberg, scale, facts, snapshot, verify. Silver and gold (16:33-16:36 UTC) read the bronze uploaded on 2026-12-08; at 16:48 the snapshot step re-uploaded the same bytes from <code>data/snapshot/</code> (ev. 02, log 01_snapshot), and verify (ev. 06) matches their sha256 to the manifest and recomputes the 4 gold tables from them, all CHECK OK. Ev. 01 is the live re-download of 17:32 UTC on 2026-12-08, same sha256 as the first download of 14:12 UTC. Crops keep the banner and key lines; full screens are in <code>evidence/</code>.</p>
+<figure><div class="shot" style="width:163mm"><img src="crops/01_ingest_job_bronze_upload.jpg"></div><figcaption><b>01</b> Ingest Job Complete, sizes, sha256, total 3,123,462 B (re-download of 17:32 UTC), user-b-assouline-ece, 2026-12-08 17:37:05 UTC.</figcaption></figure><figure><div class="shot" style="width:144mm"><img src="crops/02_bronze_raw_data_in_s3.jpg"></div><figcaption><b>02</b> Raw data in S3 bronze, re-uploaded from <code>data/snapshot/</code> at 16:48 UTC (same sha256), user-b-assouline-ece, 2026-12-10 16:48:40 UTC.</figcaption></figure><figure><div class="shot" style="width:185mm"><img src="crops/03_spark_silver_job_and_dq_summary.jpg"></div><figcaption><b>03</b> Job spark-silver: 12,907 read, 12,834 kept, 73 quarantined, user-b-assouline-ece, 2026-12-10 16:40:19 UTC.</figcaption></figure><figure><div class="shot" style="width:190mm"><img src="crops/04_spark_gold_job_and_results.jpg"></div><figcaption><b>04</b> Job spark-gold: yearly rows, top routes, correlations, user-b-assouline-ece, 2026-12-10 16:40:33 UTC.</figcaption></figure><figure><div class="shot" style="width:169mm"><img src="crops/05_processed_data_in_s3.jpg"></div><figcaption><b>05</b> Processed data in S3: quarantine, silver, gold, Iceberg, user-b-assouline-ece, 2026-12-10 16:40:38 UTC.</figcaption></figure><figure><div class="shot" style="width:190mm"><img src="crops/06_verify_duckdb_snapshot_and_checks.jpg"></div><figcaption><b>06</b> DuckDB verification from raw CSV: 7 CHECK OK, user-b-assouline-ece, 2026-12-10 16:48:45 UTC.</figcaption></figure><figure><div class="shot" style="width:184mm"><img src="crops/07_kubernetes_jobs_and_quota.jpg"></div><figcaption><b>07</b> Kubernetes: Jobs Complete, quota count/pods 8 of 8, user-b-assouline-ece, 2026-12-10 16:49:11 UTC.</figcaption></figure><figure><div class="shot" style="width:169mm"><img src="crops/08_benchmarks.jpg"></div><figcaption><b>08</b> Benchmarks: Parquet 42.8 %, Spark vs DuckDB, small files, schema, user-b-assouline-ece, 2026-12-10 16:36:50 UTC.</figcaption></figure><figure><div class="shot" style="width:152mm"><img src="crops/09_route_threshold_sensitivity.jpg"></div><figcaption><b>09</b> Threshold sensitivity: 104 routes, 0 differences, coverage, user-b-assouline-ece, 2026-12-10 16:41:36 UTC.</figcaption></figure><figure><div class="shot" style="width:189mm"><img src="crops/10_iceberg_tables_and_duckdb_read.jpg"></div><figcaption><b>10</b> Job spark-iceberg: time travel, rollback, DuckDB same checksum, user-b-assouline-ece, 2026-12-10 16:41:22 UTC.</figcaption></figure><figure><div class="shot" style="width:190mm"><img src="crops/11_scale_x100_spark_and_duckdb.jpg"></div><figcaption><b>11</b> Scale x10 and x100: Jobs, peak memory, no OOM, checks OK, user-b-assouline-ece, 2026-12-10 16:49:17 UTC.</figcaption></figure>
+</body></html>
