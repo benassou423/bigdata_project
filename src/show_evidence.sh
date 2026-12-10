@@ -23,7 +23,8 @@ trim_hash() { sed -E 's/(part-[0-9]+)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
 # job_logs JOB LOGFILE: logs of the Job, or the same lines kept in evidence/logs/ once the Job is gone
 job_logs() {  # the cluster may have lost the container logs (it then prints an error, exit 0): then use the copy in evidence/logs/
   local out; out="$(kubectl logs "job/$1" 2>/dev/null || true)"
-  if grep -q '^commit ' <<< "$out"; then printf '%s\n' "$out"; else sed -n '/^image id/,$p' "$LOGS/$2"; fi
+  if grep -q '^commit ' <<< "$out"; then echo "(Job log below: live, kubectl logs job/$1)"; printf '%s\n' "$out"
+  else echo "(Job log below: copy in $LOGS/$2, the cluster returned no container log)"; sed -n '/^image id/,$p' "$LOGS/$2"; fi
 }
 
 screen_01() {
@@ -96,10 +97,12 @@ screen_07() {
 screen_08() {
   local logs
   # lines of the benchmark loops (formats, 3 runs Spark against DuckDB, medians): printed by scripts, only in the log
+  echo "(benchmark loop lines below: printed by src/bench/*.sh during the step, from $LOGS/05_bench.log)"
   pick '^=== step|^bronze CSV|^silver Parquet|^Parquet is|^run [0-9]|^median|^small files' "$LOGS/05_bench.log" | short
   # the schema benchmark is a Job: live while it exists
   if logs="$(kubectl logs job/spark-bench-schema 2>/dev/null)" && grep -q "^commit " <<< "$logs"; then
     kubectl get job spark-bench-schema | short
+    echo "(schema benchmark below: live, kubectl logs job/spark-bench-schema)"
   else
     echo "(Job spark-bench-schema no longer on the cluster (TTL 1 h or deleted for the pod quota): lines below from $LOGS/05_bench.log)"
     logs="$(sed -n '/^image id/,$p' "$LOGS/05_bench.log")"
@@ -116,6 +119,7 @@ screen_10() {
   local logs
   if logs="$(kubectl logs job/spark-iceberg 2>/dev/null)" && grep -q "^commit " <<< "$logs"; then
     kubectl get job spark-iceberg | short
+    echo "(Spark lines below: live, kubectl logs job/spark-iceberg; DuckDB read: from $LOGS/09_iceberg.log)"
     # the DuckDB read comes after the Job (run_iceberg_check.sh): only in the log
     logs+=$'\n'"$(sed -n '/^--- DuckDB/,$p' "$LOGS/09_iceberg.log")"
   else
@@ -131,12 +135,14 @@ screen_11() {
   kubectl get job 2>/dev/null | pick '^NAME|^spark-scale' | short || true
   for j in spark-scale-silver-x1 spark-scale-gold-x1 spark-scale-silver-x10 spark-scale-gold-x10 spark-scale-silver-x100 spark-scale-gold-x100; do
     if logs="$(kubectl logs "job/$j" 2>/dev/null)" && grep -q "^commit " <<< "$logs"; then
+      [ "$live" = 1 ] || echo "(Job lines below: live, kubectl logs job/<name>)"
       live=1
       pick "$keys" <<< "$logs" | sed -E "s/ of the official top 10 stay in the top 10;/ of the top 10 kept;/; s/^/${j#spark-scale-}: /" | fit
     fi
   done
   # DuckDB, timings, memory, summary and clean-up are printed by run_scale.sh: only in the log (it also holds the Job lines, used if the Jobs are gone)
   [ "$live" = 1 ] || { echo "(Jobs no longer on the cluster (TTL 1 h or deleted for the pod quota): Job lines from $LOGS/10_scale.log)"; pick "$keys" "$LOGS/10_scale.log" | sed -E "s/ of the official top 10 stay in the top 10;/ of the top 10 kept;/" | fit; }
+  echo "(checks, DuckDB, timings and summary below: printed by src/scale/run_scale.sh, from $LOGS/10_scale.log)"
   pick '^FAILED|^SCALE CHECKS|^SCALE CHECK .*FAILED|^SCALE CORRELATION|^duckdb on|^duckdb full|^\| (scale|x1|x10|x100) |^SCALE TEST|^left in|^ +Total Size|^ConfigMap' "$LOGS/10_scale.log" | fit
 }
 
