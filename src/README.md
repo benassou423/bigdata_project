@@ -197,7 +197,7 @@ their trains, so a station with fewer than 500 trains at 1x passes the 500-train
   verified tables.
 - Quota: it counts finished pods too (`count/pods`). `Pending` Job: `kubectl get events`; `kubectl delete job <name>`
   frees a slot. Expired S3 credentials (`InvalidAccessKeyId` / `ExpiredToken`): paste the S3 profile again.
-- Provenance: logs 01_snapshot, 02-05 and 07-10 and screenshots 02-11 come from one run at commit 9e7da04 on 2026-12-10 (16:20-16:49 UTC). The run order was bench, silver, gold, sensitivity, iceberg, scale, facts, snapshot, verify: silver and gold (16:33-16:36) read the bronze of 2026-12-08, the snapshot step then re-uploaded the same bytes (same sha256) at 16:48, and verify recomputes the 4 gold tables from that bronze, all CHECK OK. Screenshot 01 and log 01_ingest are the live ingest Job of 2026-12-08 (commit 5a93f6c), same sha256.
+- Provenance: logs 01_snapshot, 02-05 and 07-10 and screenshots 02-11 come from one run at commit fb0d490, 2026-12-10, 17:27-17:57 UTC, in the order bench, snapshot, silver, gold, verify, sensitivity, iceberg, scale, facts (bench ran on the bronze and silver of the previous run, same sha256). Screenshot 01 and log 01_ingest are the live ingest Job of 2026-12-08 (commit 5a93f6c), same sha256.
 - `evidence/logs/06_alternatives.log` was assembled by hand from runs of 2026-12-08 at older commits (45a2618, 4b62b75).
 - Download time: the bronze manifest used by the final run says `downloaded_at_utc 2026-12-08T14:12:39Z` (first download,
   hard-coded in `ingest_snapshot.sh`, which also writes `source` (short commit) and `uploaded_at_utc`; `run_verify.sh` prints the three on one line); the ingest Job of log 01 downloaded the same bytes again at
