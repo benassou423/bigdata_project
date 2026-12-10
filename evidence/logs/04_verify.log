@@ -1,15 +1,15 @@
-=== step 04 verify | 2026-12-10 16:48:17 UTC | bucket: user-b-assouline-ece | commit: 9e7da04
+=== step 04 verify | 2026-12-10 17:43:00 UTC | bucket: user-b-assouline-ece | commit: fb0d490
 {
-  "source": "git data/snapshot at 9e7da04",
+  "source": "git data/snapshot at fb0d490",
   "downloaded_at_utc": "2026-12-08T14:12:39Z",
-  "uploaded_at_utc": "2026-12-10T16:48:14Z",
+  "uploaded_at_utc": "2026-12-10T17:40:09Z",
   "files": [
     {"key": "project/bronze/regularite_tgv/regularite-mensuelle-tgv-aqst.csv", "url": "https://ressources.data.sncf.com/api/explore/v2.1/catalog/datasets/regularite-mensuelle-tgv-aqst/exports/csv?delimiter=%3B", "bytes": 2909048, "sha256": "ea35772466b6c14a601bd9618ade2fd62af6620b4a91ece529ef65ccf8e5a559"},
     {"key": "project/bronze/frequentation_gares/frequentation-gares.csv", "url": "https://ressources.data.sncf.com/api/explore/v2.1/catalog/datasets/frequentation-gares/exports/csv?delimiter=%3B", "bytes": 214414, "sha256": "a5a18708a9a93f1b0ead9cc969368dd9e13b7b143855b909ac8086cf1cce0347"}
   ],
   "total_bytes": 3123462
 }
-manifest: source: git data/snapshot at 9e7da04 | downloaded_at_utc: 2026-12-08T14:12:39Z | uploaded_at_utc: 2026-12-10T16:48:14Z
+manifest: source: git data/snapshot at fb0d490 | downloaded_at_utc: 2026-12-08T14:12:39Z | uploaded_at_utc: 2026-12-10T17:40:09Z
 regularite_tgv/regularite-mensuelle-tgv-aqst.csv sha256 ea35772466b6c14a601bd9618ade2fd62af6620b4a91ece529ef65ccf8e5a559 (manifest: ea35772466b6c14a601bd9618ade2fd62af6620b4a91ece529ef65ccf8e5a559)
 frequentation_gares/frequentation-gares.csv sha256 a5a18708a9a93f1b0ead9cc969368dd9e13b7b143855b909ac8086cf1cce0347 (manifest: a5a18708a9a93f1b0ead9cc969368dd9e13b7b143855b909ac8086cf1cce0347)
 SNAPSHOT OK
@@ -19,18 +19,20 @@ raw_rows|first_month|last_month
 12907|2018-01|2026-09
 valid_rows|clean_rows
 12834|12834
-year|pct_late|pct_cancelled|external|infrastructure|traffic_management|rolling_stock|station_management|passenger_handling
-2018|17.8|7.62|26.07|23.53|21.17|20.42|5.4|3.41
-2019|13.83|2.63|25.06|23.69|23.23|17.97|6.31|3.73
-2020|12.4|5.03|25.26|30.02|19.42|15.88|6.35|3.07
-2021|11.28|4.31|25.23|19.08|15.19|16.16|8.63|15.72
-2022|14.33|1.57|18.74|17.99|22.67|21.36|8.49|10.75
-2023|14.68|3.47|16.58|20.88|23.2|20.32|9.62|9.41
-2024|13.69|1.1|17.13|22.17|23.65|18.17|9.04|9.85
-2025|15.05|0.76|19.76|21.01|24.53|17.68|9.02|8.0
-2026|18.73|1.36|29.75|10.83|11.36|20.5|19.14|8.42
+year|service|pct_late|pct_cancelled|external|infrastructure|traffic_management|rolling_stock|station_management|passenger_handling
+2018|All|17.8|7.62|26.07|23.53|21.17|20.42|5.4|3.41
+2019|All|13.83|2.63|25.06|23.69|23.23|17.97|6.31|3.73
+2020|All|12.4|5.03|25.26|30.02|19.42|15.88|6.35|3.07
+2021|All|11.28|4.31|25.23|19.08|15.19|16.16|8.63|15.72
+2022|All|14.33|1.57|18.74|17.99|22.67|21.36|8.49|10.75
+2023|All|14.68|3.47|16.58|20.88|23.2|20.32|9.62|9.41
+2024|All|13.69|1.1|17.13|22.17|23.65|18.17|9.04|9.85
+2025|All|15.05|0.76|19.76|21.01|24.53|17.68|9.02|8.0
+2026|All|18.73|1.36|29.75|10.83|11.36|20.5|19.14|8.42
 n|pearson|spearman|t_pearson|t_spearman|pearson_trains|spearman_trains|t_pearson_trains|t_spearman_trains
-49|-0.178|-0.039|-1.24|-0.27|-0.178|-0.082|-1.24|-0.56
+49|-0.178|-0.039|-1.24|-0.27|-0.1783|-0.082|-1.24|-0.56
+n|pearson_over15|spearman_over15|t_pearson_over15|t_spearman_over15|pearson_trains_over15|spearman_trains_over15|t_pearson_trains_over15|t_spearman_trains_over15
+49|-0.1558|0.029|-1.08|0.2|-0.0985|-0.01|-0.68|-0.07
 line
 UNIFORM15 6/10 of the official top 10 stay in the top 10 under the uniform 15-min threshold, Spearman(rank, rank_over_15) = 0.684 over 104 routes
 line
@@ -42,4 +44,4 @@ CHECK mapping_rules: OK (68 rows compared)
 CHECK traffic_delay_correlation_2025: OK (1 rows compared)
 CHECK row_counts: OK (2 rows compared)
 VERIFICATION OK
-=== step 04 verify finished | 2026-12-10 16:48:27 UTC
+=== step 04 verify finished | 2026-12-10 17:43:10 UTC

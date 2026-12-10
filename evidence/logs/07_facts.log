@@ -1,4 +1,4 @@
-=== step 07 facts | 2026-12-10 16:47:21 UTC | bucket: user-b-assouline-ece | commit: 9e7da04
+=== step 07 facts | 2026-12-10 17:57:34 UTC | bucket: user-b-assouline-ece | commit: fb0d490
 true
 FACT raw_rows = 12907
 FACT multiline_comment_rows = 351
@@ -32,4 +32,19 @@ FACT national_2026_infra_plus_traffic_share_pct_months_01_to_04 = 41.2
 FACT national_2026_infra_plus_traffic_share_pct_months_05_to_09 = 9.5
 FACT national_2026_station_share_pct_months_01_to_04_vs_05_to_09 = 9.0 vs 26.3
 FACT national_2026_rows_causes_sum_not_100 = 12
-=== step 07 facts finished | 2026-12-10 16:47:22 UTC
+FACT rows_late_over_60_greater_than_late_over_30 = 354
+FACT rows_late_over_60_greater_than_late_over_30_months = 2025-01 2025-02 2025-03
+FACT rows_negative_late_over_30 = 43
+FACT rows_negative_late_over_30_months = 2025-01 2025-02 2025-03
+FACT example_2025_01_FRANCFORT_PARIS_EST_late_over_15_30_60 = over15 27, over30 0, over60 18
+FACT example_2025_01_LAUSANNE_PARIS_LYON_late_over_15_30_60 = over15 15, over30 -4, over60 9
+FACT international_rows_late_equals_late_over_15_2018 = 192 rows, 129 with late = late_over_15
+FACT international_rows_late_equals_late_over_15_2019 = 192 rows, 135 with late = late_over_15
+FACT international_rows_late_equals_late_over_15_2020 = 192 rows, 134 with late = late_over_15
+FACT international_rows_late_equals_late_over_15_2021 = 168 rows, 168 with late = late_over_15
+FACT international_rows_late_equals_late_over_15_2022 = 184 rows, 184 with late = late_over_15
+FACT international_rows_late_equals_late_over_15_2023 = 162 rows, 162 with late = late_over_15
+FACT international_rows_late_equals_late_over_15_2024 = 166 rows, 166 with late = late_over_15
+FACT international_rows_late_equals_late_over_15_2025 = 204 rows, 166 with late = late_over_15
+FACT international_rows_late_equals_late_over_15_2026 = 108 rows, 108 with late = late_over_15
+=== step 07 facts finished | 2026-12-10 17:57:35 UTC
