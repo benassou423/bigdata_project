@@ -13,7 +13,7 @@
 #     --from-literal=AWS_SESSION_TOKEN="$AWS_SESSION_TOKEN" \
 #     --dry-run=client -o yaml | kubectl apply -f -
 #   sed -e "s|__S3_BUCKET__|$S3_BUCKET|" -e 's|__S3_PREFIX__|project|' -e 's|__MIN_TRAINS__|500|' \
-#       -e 's|__EXPECTED_SHA256_[A-Z]*__||' k8s/configmap-project.yaml | kubectl apply -f -
+#       -e 's|__SILVER_FILE_LAYOUT__|per_year|' -e 's|__EXPECTED_SHA256_[A-Z]*__||' k8s/configmap-project.yaml | kubectl apply -f -
 #   kubectl apply -f k8s/job-ingest-bronze.yaml
 apiVersion: batch/v1
 kind: Job
