@@ -75,7 +75,7 @@ screen_05() {
 screen_06() {
   # runs the verification now (about 10 s) and keeps its key lines, sha256 shortened to 8 characters
   src/verify/run_verify.sh 2>&1 | pick 'sha256 |^SNAPSHOT|^CHECK|^UNIFORM15|^VERIFICATION|FAILED' \
-    | sed -E 's/([0-9a-f]{8})[0-9a-f]{56}/\1.../g' | short
+    | sed -E 's/([0-9a-f]{8})[0-9a-f]{56}/\1.../g; s/ of the official top 10 stay in the top 10 under the uniform 15-min threshold,/ of the official top 10 kept at a uniform 15-min threshold,/' | short
 }
 
 screen_07() {
