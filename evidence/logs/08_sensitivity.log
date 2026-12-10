@@ -1,4 +1,4 @@
-=== step 08 sensitivity | 2026-12-10 17:43:10 UTC | bucket: user-b-assouline-ece | commit: fb0d490
+=== step 08 sensitivity | 2026-12-10 18:34:14 UTC | bucket: user-b-assouline-ece | commit: e8769b8
 BASE=s3://user-b-assouline-ece/project
 Success
 true
@@ -35,4 +35,4 @@ minimum_trains|position|route|trains_operated|late_arrivals|pct_late
 3000|5|MARNE LA VALLEE - LYON PART DIEU|4712|1088|23.09
 top5_unchanged_at_1000
 true
-=== step 08 sensitivity finished | 2026-12-10 17:43:12 UTC
+=== step 08 sensitivity finished | 2026-12-10 18:34:16 UTC

@@ -1,4 +1,4 @@
-=== step 07 facts | 2026-12-10 17:57:34 UTC | bucket: user-b-assouline-ece | commit: fb0d490
+=== step 07 facts | 2026-12-10 18:35:55 UTC | bucket: user-b-assouline-ece | commit: e8769b8
 true
 FACT raw_rows = 12907
 FACT multiline_comment_rows = 351
@@ -47,4 +47,4 @@ FACT international_rows_late_equals_late_over_15_2023 = 162 rows, 162 with late 
 FACT international_rows_late_equals_late_over_15_2024 = 166 rows, 166 with late = late_over_15
 FACT international_rows_late_equals_late_over_15_2025 = 204 rows, 166 with late = late_over_15
 FACT international_rows_late_equals_late_over_15_2026 = 108 rows, 108 with late = late_over_15
-=== step 07 facts finished | 2026-12-10 17:57:35 UTC
+=== step 07 facts finished | 2026-12-10 18:35:56 UTC

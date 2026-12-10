@@ -1,13 +1,12 @@
-=== step 02 silver | 2026-12-10 17:40:13 UTC | bucket: user-b-assouline-ece | commit: fb0d490
+=== step 02 silver | 2026-12-10 18:31:07 UTC | bucket: user-b-assouline-ece | commit: e8769b8
 secret/project-s3 unchanged
 configmap/project-config unchanged
-job.batch "spark-silver" deleted from user-b-assouline-ece namespace
 job.batch/spark-silver created
 image id: docker.io/inseefrlab/onyxia-vscode-pyspark@sha256:74f24c7ceb55b144b084bb3f22e032ec9df139a3e19c73f53a86461fcade6be6
-commit fb0d490 | Thu Dec 10 05:40:20 PM UTC 2026 | namespace user-b-assouline-ece
+commit e8769b8 | Thu Dec 10 06:31:14 PM UTC 2026 | namespace user-b-assouline-ece
 WARNING: Using incubator modules: jdk.incubator.vector
 BOM check: first 3 bytes of the file = efbbbf (efbbbf = UTF-8 BOM)
-17:40:39.034 [Thread-4] WARN  org.apache.spark.util.SparkStringUtils - Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+18:31:33.480 [Thread-4] WARN  org.apache.spark.util.SparkStringUtils - Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
 BOM check: rows with an unparseable month = 0 (0 means the first column is read correctly despite the BOM)
 
 === departure_station_traffic_2025
@@ -104,11 +103,13 @@ BOM check: rows with an unparseable month = 0 (0 means the first column is read 
 |dq_negative_mean_delay (avg_delay_arrival_late_min < 0)    |2        |2                  |kept, flag column                                      |
 |dq_zero_duration (avg_duration_min <= 0)                   |73       |0                  |kept, flag column                                      |
 |dq_late15_gt_late (late_over_15 > trains_late_arrival)     |31       |31                 |kept, flag column                                      |
+|dq_late60_gt_late30 (late_over_60 > late_over_30)          |354      |354                |kept, flag column                                      |
+|dq_negative_late30 (late_over_30 < 0)                      |43       |43                 |kept, flag column                                      |
 |stations_written                                           |2998     |NULL               |silver/stations                                        |
 |station_match_auto (2025 national departure stations)      |37       |NULL               |silver/departure_station_traffic_2025                  |
 |station_match_manual (2025 national departure stations)    |13       |NULL               |silver/departure_station_traffic_2025                  |
 |station_match_unmatched (2025 national departure stations) |1        |NULL               |silver/departure_station_traffic_2025                  |
 +-----------------------------------------------------------+---------+-------------------+-------------------------------------------------------+
 
-SPARK_SUBMIT_SECONDS=77.11
-=== step 02 silver finished | 2026-12-10 17:41:41 UTC
+SPARK_SUBMIT_SECONDS=78.44
+=== step 02 silver finished | 2026-12-10 18:32:41 UTC

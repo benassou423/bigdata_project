@@ -1,20 +1,20 @@
-=== step 09 iceberg | 2026-12-10 17:43:12 UTC | bucket: user-b-assouline-ece | commit: fb0d490
+=== step 09 iceberg | 2026-12-10 18:34:16 UTC | bucket: user-b-assouline-ece | commit: e8769b8
 secret/project-s3 unchanged
 configmap/project-config unchanged
 job.batch/spark-iceberg created
 image id: docker.io/inseefrlab/onyxia-vscode-pyspark@sha256:74f24c7ceb55b144b084bb3f22e032ec9df139a3e19c73f53a86461fcade6be6
-commit fb0d490 | Thu Dec 10 05:43:19 PM UTC 2026 | namespace user-b-assouline-ece
+commit e8769b8 | Thu Dec 10 06:34:27 PM UTC 2026 | namespace user-b-assouline-ece
 WARNING: Using incubator modules: jdk.incubator.vector
 :: loading settings :: url = jar:file:/usr/local/lib/spark/jars/ivy-2.5.3.jar!/org/apache/ivy/core/settings/ivysettings.xml
 Ivy Default Cache set to: /tmp/.ivy2/cache
 The jars for the packages stored in: /tmp/.ivy2/jars
 org.apache.iceberg#iceberg-spark-runtime-4.1_2.13 added as a dependency
-:: resolving dependencies :: org.apache.spark#spark-submit-parent-efb93c6e-227c-4e37-ac0b-630e241b0b4b;1.0
+:: resolving dependencies :: org.apache.spark#spark-submit-parent-4e06e91d-675d-40ab-ada7-a52354bd3b6c;1.0
 	confs: [default]
 	found org.apache.iceberg#iceberg-spark-runtime-4.1_2.13;1.11.0 in central
 downloading https://repo1.maven.org/maven2/org/apache/iceberg/iceberg-spark-runtime-4.1_2.13/1.11.0/iceberg-spark-runtime-4.1_2.13-1.11.0.jar ...
-	[SUCCESSFUL ] org.apache.iceberg#iceberg-spark-runtime-4.1_2.13;1.11.0!iceberg-spark-runtime-4.1_2.13.jar (1821ms)
-:: resolution report :: resolve 1157ms :: artifacts dl 1831ms
+	[SUCCESSFUL ] org.apache.iceberg#iceberg-spark-runtime-4.1_2.13;1.11.0!iceberg-spark-runtime-4.1_2.13.jar (1781ms)
+:: resolution report :: resolve 1015ms :: artifacts dl 1787ms
 	:: modules in use:
 	org.apache.iceberg#iceberg-spark-runtime-4.1_2.13;1.11.0 from central in [default]
 	---------------------------------------------------------------------
@@ -23,101 +23,101 @@ downloading https://repo1.maven.org/maven2/org/apache/iceberg/iceberg-spark-runt
 	---------------------------------------------------------------------
 	|      default     |   1   |   1   |   1   |   0   ||   1   |   1   |
 	---------------------------------------------------------------------
-:: retrieving :: org.apache.spark#spark-submit-parent-efb93c6e-227c-4e37-ac0b-630e241b0b4b
+:: retrieving :: org.apache.spark#spark-submit-parent-4e06e91d-675d-40ab-ada7-a52354bd3b6c
 	confs: [default]
-	1 artifacts copied, 0 already retrieved (46835kB/61ms)
+	1 artifacts copied, 0 already retrieved (46835kB/56ms)
 
 === lake.gold.yearly_punctuality
-rows: parquet 27, iceberg 27, write time (first write) 5.65s
-parquet directory : 1 files, 7722 bytes
-iceberg data      : 1 files, 7604 bytes on S3 (1 files, 7604 bytes in the current snapshot)
-iceberg metadata  : 4 files, 15800 bytes
-time travel: v2 DELETE year = 2026: 24 rows | VERSION AS OF v1 (1102672571395862949): 27 rows | v3 rollback to v1: 27 rows
-+-----------------------+-------------------+-------------------+---------+
-|committed_at           |snapshot_id        |parent_id          |operation|
-+-----------------------+-------------------+-------------------+---------+
-|2026-12-10 17:43:53.83 |1102672571395862949|NULL               |append   |
-|2026-12-10 17:44:01.763|8580060975120618347|1102672571395862949|overwrite|
-+-----------------------+-------------------+-------------------+---------+
+rows: parquet 27, iceberg 27, write time (first write) 5.48s
+parquet directory : 1 files, 8088 bytes
+iceberg data      : 1 files, 7985 bytes on S3 (1 files, 7985 bytes in the current snapshot)
+iceberg metadata  : 4 files, 15953 bytes
+time travel: v2 DELETE year = 2026: 24 rows | VERSION AS OF v1 (914303574591852386): 27 rows | v3 rollback to v1: 27 rows
++-----------------------+-------------------+------------------+---------+
+|committed_at           |snapshot_id        |parent_id         |operation|
++-----------------------+-------------------+------------------+---------+
+|2026-12-10 18:35:02.549|914303574591852386 |NULL              |append   |
+|2026-12-10 18:35:10.959|8122763015473672807|914303574591852386|overwrite|
++-----------------------+-------------------+------------------+---------+
 
 +-----------------------+-------------------+-------------------+
 |made_current_at        |snapshot_id        |is_current_ancestor|
 +-----------------------+-------------------+-------------------+
-|2026-12-10 17:43:53.83 |1102672571395862949|true               |
-|2026-12-10 17:44:01.763|8580060975120618347|false              |
-|2026-12-10 17:44:03.722|1102672571395862949|true               |
+|2026-12-10 18:35:02.549|914303574591852386 |true               |
+|2026-12-10 18:35:10.959|8122763015473672807|false              |
+|2026-12-10 18:35:12.801|914303574591852386 |true               |
 +-----------------------+-------------------+-------------------+
 
 
 === lake.gold.routes_2025
-rows: parquet 104, iceberg 104, write time (first write) 2.51s
+rows: parquet 104, iceberg 104, write time (first write) 2.29s
 parquet directory : 1 files, 9878 bytes
 iceberg data      : 1 files, 7462 bytes on S3 (1 files, 7462 bytes in the current snapshot)
-iceberg metadata  : 4 files, 14676 bytes
-time travel: v2 DELETE rank > 100: 100 rows | VERSION AS OF v1 (6698317660462383007): 104 rows | v3 rollback to v1: 104 rows
+iceberg metadata  : 4 files, 14670 bytes
+time travel: v2 DELETE rank > 100: 100 rows | VERSION AS OF v1 (2053086685271668941): 104 rows | v3 rollback to v1: 104 rows
 +-----------------------+-------------------+-------------------+---------+
 |committed_at           |snapshot_id        |parent_id          |operation|
 +-----------------------+-------------------+-------------------+---------+
-|2026-12-10 17:44:09.599|6698317660462383007|NULL               |append   |
-|2026-12-10 17:44:13.745|72860980421657460  |6698317660462383007|overwrite|
+|2026-12-10 18:35:18.603|2053086685271668941|NULL               |append   |
+|2026-12-10 18:35:22.704|1918883873530988653|2053086685271668941|overwrite|
 +-----------------------+-------------------+-------------------+---------+
 
 +-----------------------+-------------------+-------------------+
 |made_current_at        |snapshot_id        |is_current_ancestor|
 +-----------------------+-------------------+-------------------+
-|2026-12-10 17:44:09.599|6698317660462383007|true               |
-|2026-12-10 17:44:13.745|72860980421657460  |false              |
-|2026-12-10 17:44:15.007|6698317660462383007|true               |
+|2026-12-10 18:35:18.603|2053086685271668941|true               |
+|2026-12-10 18:35:22.704|1918883873530988653|false              |
+|2026-12-10 18:35:23.859|2053086685271668941|true               |
 +-----------------------+-------------------+-------------------+
 
 
 === lake.gold.departure_stations_2025
-rows: parquet 51, iceberg 51, write time (first write) 2.03s
+rows: parquet 51, iceberg 51, write time (first write) 1.94s
 parquet directory : 1 files, 5811 bytes
 iceberg data      : 1 files, 5035 bytes on S3 (1 files, 5035 bytes in the current snapshot)
-iceberg metadata  : 4 files, 14458 bytes
-time travel: v2 DELETE 1 station: 50 rows | VERSION AS OF v1 (9088977008036132444): 51 rows | v3 rollback to v1: 51 rows
+iceberg metadata  : 4 files, 14461 bytes
+time travel: v2 DELETE 1 station: 50 rows | VERSION AS OF v1 (4155212945038915037): 51 rows | v3 rollback to v1: 51 rows
 +-----------------------+-------------------+-------------------+---------+
 |committed_at           |snapshot_id        |parent_id          |operation|
 +-----------------------+-------------------+-------------------+---------+
-|2026-12-10 17:44:20.065|9088977008036132444|NULL               |append   |
-|2026-12-10 17:44:24.513|3026484920106974622|9088977008036132444|overwrite|
+|2026-12-10 18:35:28.543|4155212945038915037|NULL               |append   |
+|2026-12-10 18:35:32.764|7429373541603535732|4155212945038915037|overwrite|
 +-----------------------+-------------------+-------------------+---------+
 
 +-----------------------+-------------------+-------------------+
 |made_current_at        |snapshot_id        |is_current_ancestor|
 +-----------------------+-------------------+-------------------+
-|2026-12-10 17:44:20.065|9088977008036132444|true               |
-|2026-12-10 17:44:24.513|3026484920106974622|false              |
-|2026-12-10 17:44:25.852|9088977008036132444|true               |
+|2026-12-10 18:35:28.543|4155212945038915037|true               |
+|2026-12-10 18:35:32.764|7429373541603535732|false              |
+|2026-12-10 18:35:33.93 |4155212945038915037|true               |
 +-----------------------+-------------------+-------------------+
 
 
 === lake.gold.traffic_delay_correlation_2025
-17:44:29.511 [Thread-5] WARN  org.apache.spark.util.SparkStringUtils - Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
-rows: parquet 1, iceberg 1, write time (first write) 2.11s
+18:35:37.825 [Thread-5] WARN  org.apache.spark.util.SparkStringUtils - Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+rows: parquet 1, iceberg 1, write time (first write) 2.02s
 parquet directory : 1 files, 7954 bytes
 iceberg data      : 1 files, 8092 bytes on S3 (1 files, 8092 bytes in the current snapshot)
-iceberg metadata  : 4 files, 17393 bytes
-time travel: v2 DELETE n_stations > 0: 0 rows | VERSION AS OF v1 (5301887078711503008): 1 rows | v3 rollback to v1: 1 rows
+iceberg metadata  : 4 files, 17394 bytes
+time travel: v2 DELETE n_stations > 0: 0 rows | VERSION AS OF v1 (1253315930739698845): 1 rows | v3 rollback to v1: 1 rows
 +-----------------------+-------------------+-------------------+---------+
 |committed_at           |snapshot_id        |parent_id          |operation|
 +-----------------------+-------------------+-------------------+---------+
-|2026-12-10 17:44:30.608|5301887078711503008|NULL               |append   |
-|2026-12-10 17:44:33.138|2821177725239703661|5301887078711503008|delete   |
+|2026-12-10 18:35:38.855|1253315930739698845|NULL               |append   |
+|2026-12-10 18:35:41.417|2928715711929289354|1253315930739698845|delete   |
 +-----------------------+-------------------+-------------------+---------+
 
 +-----------------------+-------------------+-------------------+
 |made_current_at        |snapshot_id        |is_current_ancestor|
 +-----------------------+-------------------+-------------------+
-|2026-12-10 17:44:30.608|5301887078711503008|true               |
-|2026-12-10 17:44:33.138|2821177725239703661|false              |
-|2026-12-10 17:44:34.338|5301887078711503008|true               |
+|2026-12-10 18:35:38.855|1253315930739698845|true               |
+|2026-12-10 18:35:41.417|2928715711929289354|false              |
+|2026-12-10 18:35:42.526|1253315930739698845|true               |
 +-----------------------+-------------------+-------------------+
 
 
 ICEBERG OK: 4 tables, DELETE then time travel then rollback, row counts equal to the Parquet source
-SPARK_SUBMIT_SECONDS=77.87
+SPARK_SUBMIT_SECONDS=77.04
 --- DuckDB reads lake.gold.routes_2025 (Iceberg) independently of Spark
 metadata file: v3.metadata.json
 Success
@@ -127,4 +127,4 @@ iceberg|104|404991|60088|a4a08af66d53c45664588a33e3ff9375
 parquet|104|404991|60088|a4a08af66d53c45664588a33e3ff9375
 validation
 ICEBERG DUCKDB CHECK OK: same rows and checksum as the Parquet table
-=== step 09 iceberg finished | 2026-12-10 17:44:44 UTC
+=== step 09 iceberg finished | 2026-12-10 18:35:55 UTC
