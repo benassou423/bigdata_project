@@ -5,7 +5,13 @@
 #   gold   -> 03_gold.log     Spark Job (Spark SQL): analytical tables
 #   verify -> 04_verify.log   DuckDB recomputes the results from the raw CSV and compares them with gold
 #   bench  -> 05_bench.log    benchmarks (formats, engines, schema inference); NOT part of the default steps
+#                             (the engine benchmark works in s3://<bucket>/bench, never in project/)
 #   facts  -> 07_facts.log    DuckDB recomputes the report figures that no other log shows; NOT part of the default steps
+#   sensitivity -> 08_sensitivity.log  DuckDB: route ranking at 500 / 1,000 / 3,000 trains, checked against gold; NOT part of the default steps
+#   iceberg -> 09_iceberg.log  Spark Job: the 4 gold tables as Iceberg tables (course modules 8-10), then DuckDB reads one of them;
+#                             NOT part of the default steps (needs the Iceberg jar from Maven Central)
+#   scale  -> 10_scale.log    scale test x100: 100x copy of the bronze CSV, Spark Job and DuckDB on it, then the copy is deleted;
+#                             NOT part of the default steps (uploads about 291 MB to the bucket for a few minutes)
 #   snapshot -> 01_snapshot.log  uploads the raw files committed in data/snapshot/ to bronze instead of downloading them
 #                             (use it instead of ingest when the live SNCF export has changed); NOT part of the default steps
 # Usage: ./src/run_pipeline.sh [step ...]      e.g. ./src/run_pipeline.sh silver gold   (default: ingest silver gold verify)
@@ -32,6 +38,13 @@ step_silver() { spark_step silver src/spark/silver.py; }
 step_gold()   { spark_step gold src/spark/gold.py; }
 step_verify() { src/verify/run_verify.sh; }
 step_facts()  { src/verify/run_facts.sh; }
+step_sensitivity() { src/verify/run_sensitivity.sh; }
+step_iceberg() {
+  # the Iceberg runtime jar (Spark 4.1, Scala 2.13) is given to this step only, as in lab 8
+  SPARK_PACKAGES=org.apache.iceberg:iceberg-spark-runtime-4.1_2.13:1.11.0 spark_step iceberg src/spark/iceberg_gold.py
+  src/verify/run_iceberg_check.sh
+}
+step_scale() { src/scale/run_scale.sh; }
 step_bench() {
   src/bench/bench_formats.sh
   src/bench/bench_engines.sh
@@ -58,6 +71,9 @@ for s in "${STEPS[@]}"; do
     verify) run_step 04 verify ;;
     bench)  run_step 05 bench ;;
     facts)  run_step 07 facts ;;
-    *) echo "unknown step: $s (choose among ingest snapshot silver gold verify bench facts)"; exit 2 ;;
+    sensitivity) run_step 08 sensitivity ;;
+    iceberg) run_step 09 iceberg ;;
+    scale)  run_step 10 scale ;;
+    *) echo "unknown step: $s (choose among ingest snapshot silver gold verify bench facts sensitivity iceberg scale)"; exit 2 ;;
   esac
 done

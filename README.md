@@ -1,4 +1,4 @@
-# TGV punctuality lakehouse on Onyxia (Big Data Framework final project)
+# TGV punctuality: a medallion pipeline on S3 (Big Data Framework final project) <!-- TODO-RUN: after the Iceberg run, "medallion pipeline on S3 (Parquet + Iceberg)" -->
 
 **Authors:** GARLOT Matisse, ASSOULINE Benjamin (ECE ING4, group gr03, team 6)
 
@@ -31,6 +31,7 @@ eval "$(aws configure export-credentials --profile default --format env)"
 ./src/run_pipeline.sh snapshot silver gold verify   # exact data of the report (data/snapshot/)
 ./src/run_pipeline.sh                                # or: live download (ingest -> silver -> gold -> verify)
 ./src/run_pipeline.sh facts bench                    # optional: report figures, benchmarks
+./src/run_pipeline.sh facts sensitivity bench          # optional: report figures, threshold sensitivity, benchmarks
 ```
 
 - Steps: `ingest` = Kubernetes Job (download, size and sha256 checks, upload to bronze, manifest); `silver`, `gold` =

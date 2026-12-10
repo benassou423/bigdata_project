@@ -6,13 +6,14 @@
 # Snapshot used for the report (first downloaded by this Job on 2026-12-08 at 14:12:39 UTC, git show 1ddfec8:evidence/logs/01_ingest.log):
 #   EXPECTED_SHA256_REGULARITE=ea35772466b6c14a601bd9618ade2fd62af6620b4a91ece529ef65ccf8e5a559   (2,909,048 bytes)
 #   EXPECTED_SHA256_FREQUENTATION=a5a18708a9a93f1b0ead9cc969368dd9e13b7b143855b909ac8086cf1cce0347 (214,414 bytes)
-# By hand (replace __S3_BUCKET__ and the two __EXPECTED_...__ placeholders of the ConfigMap, e.g. with sed):
+# By hand (replace the placeholders of the ConfigMap, e.g. with sed):
 #   kubectl create secret generic project-s3 \
 #     --from-literal=AWS_ACCESS_KEY_ID="$AWS_ACCESS_KEY_ID" \
 #     --from-literal=AWS_SECRET_ACCESS_KEY="$AWS_SECRET_ACCESS_KEY" \
 #     --from-literal=AWS_SESSION_TOKEN="$AWS_SESSION_TOKEN" \
 #     --dry-run=client -o yaml | kubectl apply -f -
-#   sed -e "s|__S3_BUCKET__|$S3_BUCKET|" -e 's|__EXPECTED_SHA256_[A-Z]*__||' k8s/configmap-project.yaml | kubectl apply -f -
+#   sed -e "s|__S3_BUCKET__|$S3_BUCKET|" -e 's|__S3_PREFIX__|project|' -e 's|__MIN_TRAINS__|500|' \
+#       -e 's|__EXPECTED_SHA256_[A-Z]*__||' k8s/configmap-project.yaml | kubectl apply -f -
 #   kubectl apply -f k8s/job-ingest-bronze.yaml
 apiVersion: batch/v1
 kind: Job
