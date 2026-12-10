@@ -1,12 +1,15 @@
-=== step 04 verify | 2026-12-10 15:01:00 UTC | bucket: user-b-assouline-ece | commit: 3e79066
+=== step 04 verify | 2026-12-10 16:48:17 UTC | bucket: user-b-assouline-ece | commit: 9e7da04
 {
+  "source": "git data/snapshot at 9e7da04",
   "downloaded_at_utc": "2026-12-08T14:12:39Z",
+  "uploaded_at_utc": "2026-12-10T16:48:14Z",
   "files": [
     {"key": "project/bronze/regularite_tgv/regularite-mensuelle-tgv-aqst.csv", "url": "https://ressources.data.sncf.com/api/explore/v2.1/catalog/datasets/regularite-mensuelle-tgv-aqst/exports/csv?delimiter=%3B", "bytes": 2909048, "sha256": "ea35772466b6c14a601bd9618ade2fd62af6620b4a91ece529ef65ccf8e5a559"},
     {"key": "project/bronze/frequentation_gares/frequentation-gares.csv", "url": "https://ressources.data.sncf.com/api/explore/v2.1/catalog/datasets/frequentation-gares/exports/csv?delimiter=%3B", "bytes": 214414, "sha256": "a5a18708a9a93f1b0ead9cc969368dd9e13b7b143855b909ac8086cf1cce0347"}
   ],
   "total_bytes": 3123462
 }
+manifest: source: git data/snapshot at 9e7da04 | downloaded_at_utc: 2026-12-08T14:12:39Z | uploaded_at_utc: 2026-12-10T16:48:14Z
 regularite_tgv/regularite-mensuelle-tgv-aqst.csv sha256 ea35772466b6c14a601bd9618ade2fd62af6620b4a91ece529ef65ccf8e5a559 (manifest: ea35772466b6c14a601bd9618ade2fd62af6620b4a91ece529ef65ccf8e5a559)
 frequentation_gares/frequentation-gares.csv sha256 a5a18708a9a93f1b0ead9cc969368dd9e13b7b143855b909ac8086cf1cce0347 (manifest: a5a18708a9a93f1b0ead9cc969368dd9e13b7b143855b909ac8086cf1cce0347)
 SNAPSHOT OK
@@ -26,8 +29,8 @@ year|pct_late|pct_cancelled|external|infrastructure|traffic_management|rolling_s
 2024|13.69|1.1|17.13|22.17|23.65|18.17|9.04|9.85
 2025|15.05|0.76|19.76|21.01|24.53|17.68|9.02|8.0
 2026|18.73|1.36|29.75|10.83|11.36|20.5|19.14|8.42
-n|pearson|spearman|t_pearson|t_spearman
-49|-0.178|-0.039|-1.24|-0.27
+n|pearson|spearman|t_pearson|t_spearman|pearson_trains|spearman_trains|t_pearson_trains|t_spearman_trains
+49|-0.178|-0.039|-1.24|-0.27|-0.178|-0.082|-1.24|-0.56
 line
 UNIFORM15 6/10 of the official top 10 stay in the top 10 under the uniform 15-min threshold, Spearman(rank, rank_over_15) = 0.684 over 104 routes
 line
@@ -39,4 +42,4 @@ CHECK mapping_rules: OK (68 rows compared)
 CHECK traffic_delay_correlation_2025: OK (1 rows compared)
 CHECK row_counts: OK (2 rows compared)
 VERIFICATION OK
-=== step 04 verify finished | 2026-12-10 15:01:10 UTC
+=== step 04 verify finished | 2026-12-10 16:48:27 UTC

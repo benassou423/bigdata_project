@@ -1,16 +1,18 @@
-=== step 01 snapshot | 2026-12-10 13:21:26 UTC | bucket: user-b-assouline-ece | commit: 1a795ed
-Completed 1.0 MiB/2.8 MiB (10.2 MiB/s) with 1 file(s) remainingCompleted 2.0 MiB/2.8 MiB (18.2 MiB/s) with 1 file(s) remainingCompleted 2.8 MiB/2.8 MiB (23.8 MiB/s) with 1 file(s) remainingupload: data/snapshot/regularite-mensuelle-tgv-aqst.csv to s3://user-b-assouline-ece/project/bronze/regularite_tgv/regularite-mensuelle-tgv-aqst.csv
-Completed 209.4 KiB/209.4 KiB (1.2 MiB/s) with 1 file(s) remainingupload: data/snapshot/frequentation-gares.csv to s3://user-b-assouline-ece/project/bronze/frequentation_gares/frequentation-gares.csv
+=== step 01 snapshot | 2026-12-10 16:48:09 UTC | bucket: user-b-assouline-ece | commit: 9e7da04
+Completed 1.0 MiB/2.8 MiB (6.6 MiB/s) with 1 file(s) remainingCompleted 2.0 MiB/2.8 MiB (12.4 MiB/s) with 1 file(s) remainingCompleted 2.8 MiB/2.8 MiB (16.4 MiB/s) with 1 file(s) remainingupload: data/snapshot/regularite-mensuelle-tgv-aqst.csv to s3://user-b-assouline-ece/project/bronze/regularite_tgv/regularite-mensuelle-tgv-aqst.csv
+Completed 209.4 KiB/209.4 KiB (1.0 MiB/s) with 1 file(s) remainingupload: data/snapshot/frequentation-gares.csv to s3://user-b-assouline-ece/project/bronze/frequentation_gares/frequentation-gares.csv
 {
+  "source": "git data/snapshot at 9e7da04",
   "downloaded_at_utc": "2026-12-08T14:12:39Z",
+  "uploaded_at_utc": "2026-12-10T16:48:14Z",
   "files": [
     {"key": "project/bronze/regularite_tgv/regularite-mensuelle-tgv-aqst.csv", "url": "https://ressources.data.sncf.com/api/explore/v2.1/catalog/datasets/regularite-mensuelle-tgv-aqst/exports/csv?delimiter=%3B", "bytes": 2909048, "sha256": "ea35772466b6c14a601bd9618ade2fd62af6620b4a91ece529ef65ccf8e5a559"},
     {"key": "project/bronze/frequentation_gares/frequentation-gares.csv", "url": "https://ressources.data.sncf.com/api/explore/v2.1/catalog/datasets/frequentation-gares/exports/csv?delimiter=%3B", "bytes": 214414, "sha256": "a5a18708a9a93f1b0ead9cc969368dd9e13b7b143855b909ac8086cf1cce0347"}
   ],
   "total_bytes": 3123462
 }
-Completed 695 Bytes/695 Bytes (4.6 KiB/s) with 1 file(s) remainingupload: ../../../../tmp/tmp.nI8WIeoKRW to s3://user-b-assouline-ece/project/bronze/_manifest.json
-2026-12-10 13:21:31        695 project/bronze/_manifest.json
-2026-12-10 13:21:29     214414 project/bronze/frequentation_gares/frequentation-gares.csv
-2026-12-10 13:21:28    2909048 project/bronze/regularite_tgv/regularite-mensuelle-tgv-aqst.csv
-=== step 01 snapshot finished | 2026-12-10 13:21:33 UTC
+Completed 784 Bytes/784 Bytes (5.7 KiB/s) with 1 file(s) remainingupload: ../../../../tmp/tmp.AcdYW9qQ3V to s3://user-b-assouline-ece/project/bronze/_manifest.json
+2026-12-10 16:48:15        784 project/bronze/_manifest.json
+2026-12-10 16:48:13     214414 project/bronze/frequentation_gares/frequentation-gares.csv
+2026-12-10 16:48:11    2909048 project/bronze/regularite_tgv/regularite-mensuelle-tgv-aqst.csv
+=== step 01 snapshot finished | 2026-12-10 16:48:17 UTC
