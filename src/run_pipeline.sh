@@ -4,7 +4,7 @@
 #   silver -> 02_silver.log   Spark Job: typed, validated Parquet tables (+ quarantine and DQ summary)
 #   gold   -> 03_gold.log     Spark Job (Spark SQL): analytical tables
 #   verify -> 04_verify.log   DuckDB recomputes the results from the raw CSV and compares them with gold
-#   bench  -> 05_bench.log    benchmarks (formats, engines, schema inference); NOT part of the default steps
+#   bench  -> 05_bench.log    benchmarks (formats, engines, schema inference, small files); NOT part of the default steps
 #                             (the engine benchmark works in s3://<bucket>/bench, never in project/)
 #   facts  -> 07_facts.log    DuckDB recomputes the report figures that no other log shows; NOT part of the default steps
 #   sensitivity -> 08_sensitivity.log  DuckDB: route ranking at 500 / 1,000 / 3,000 trains, checked against gold; NOT part of the default steps
@@ -54,6 +54,7 @@ step_bench() {
   src/bench/bench_formats.sh
   src/bench/bench_engines.sh
   spark_step bench-schema src/bench/bench_schema.py
+  src/bench/bench_small_files.sh
 }
 
 run_step() {  # run_step NN name

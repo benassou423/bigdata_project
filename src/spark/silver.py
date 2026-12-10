@@ -211,7 +211,12 @@ def main():
         summary.append((rule, read_counts[1 + len(quarantine_rules) + i], kept_counts[i], "kept, flag column"))
     # repartition("year") first: one file per year. Without it every year got one ~30 KiB file per shuffle
     # partition (72 files for 9 years, measured on 2026-12-08), the small files problem.
-    silver.repartition("year").write.mode("overwrite").partitionBy("year").parquet(path("silver", "regularite_tgv"))
+    # SILVER_FILE_LAYOUT=plain skips the repartition (only src/bench/bench_small_files.sh sets it, to measure the difference).
+    layout = os.environ.get("SILVER_FILE_LAYOUT", "per_year") or "per_year"
+    if layout not in ("plain", "per_year"):
+        raise ValueError(f"SILVER_FILE_LAYOUT must be plain or per_year, got {layout!r}")
+    to_write = silver if layout == "plain" else silver.repartition("year")
+    to_write.write.mode("overwrite").partitionBy("year").parquet(path("silver", "regularite_tgv"))
 
     # ---------------------------------------------------------------- stations
     freq_raw = read_csv(spark, path("bronze", "frequentation_gares", "frequentation-gares.csv"), FREQUENTATION_SCHEMA)
