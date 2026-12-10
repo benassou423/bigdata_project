@@ -66,8 +66,10 @@ screen_05() {
   for p in quarantine silver gold; do
     aws --endpoint-url "$ENDPOINT" s3 ls "$BASE/$p/" --recursive --human-readable | grep -v '_SUCCESS' || true
   done | trim_hash | short
-  # the Iceberg copy of the gold tables (data and metadata files): object count and total size
-  aws --endpoint-url "$ENDPOINT" s3 ls "$BASE/iceberg/gold/" --recursive --summarize | tail -2
+  # the Iceberg copy of the gold tables (catalog lake): objects and bytes per table and per kind (data, metadata)
+  aws --endpoint-url "$ENDPOINT" s3 ls "$BASE/iceberg/gold/" --recursive \
+    | awk '{split($4, a, "/"); k = a[1] "/" a[2] "/" a[3] "/" a[4] "/" a[5] "/"; n[k]++; b[k] += $3}
+           END {for (k in n) printf "%-62s %3d objects %8d bytes\n", k, n[k], b[k]}' | sort | short
 }
 
 screen_06() {
