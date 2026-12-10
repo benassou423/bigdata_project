@@ -199,7 +199,7 @@ their trains, so a station with fewer than 500 trains at 1x passes the 500-train
   verified tables.
 - Quota: it counts finished pods too (`count/pods`). `Pending` Job: `kubectl get events`; `kubectl delete job <name>`
   frees a slot. Expired S3 credentials (`InvalidAccessKeyId` / `ExpiredToken`): paste the S3 profile again.
-- Provenance: logs 01_snapshot, 02-05 and 07-10 and screenshots 02-11 come from one run at commit fb0d490, 2026-12-10, 17:27-17:57 UTC, in the order bench, snapshot, silver, gold, verify, sensitivity, iceberg, scale, facts (bench ran on the bronze and silver of the previous run, same sha256). Screenshot 01 and log 01_ingest are the live ingest Job of 2026-12-08 (commit 5a93f6c), same sha256.
+- Provenance: logs 01_snapshot, 02-05 and 07-10 and screenshots 02-11 come from one run at commit bb54c6d, 2026-12-10, 19:03-19:35 UTC, in the order bench, snapshot, silver, gold, verify, sensitivity, iceberg, scale, facts. Screenshot 01 and log 01_ingest are the live ingest Job of 2026-12-08 (commit 5a93f6c), same sha256.
 - `evidence/logs/06_alternatives.log` was assembled by hand from runs of 2026-12-08 at older commits (45a2618, 4b62b75).
 - Download time: the bronze manifest used by the final run says `downloaded_at_utc 2026-12-08T14:12:39Z` (first download,
   hard-coded in `ingest_snapshot.sh`, which also writes `source` (short commit) and `uploaded_at_utc`; `run_verify.sh` prints the three on one line); the ingest Job of log 01 downloaded the same bytes again at
@@ -222,10 +222,9 @@ Logs: `evidence/reproduction/`.
 
 Figures that are true but secondary, with their source:
 
-- Raw files: manifest `downloaded_at_utc` 2026-12-08T14:12:39Z (snapshot in `data/snapshot/`); the ingest Job re-downloaded them at 17:32 UTC the same day with the same sha256 (`evidence/logs/01_ingest.log`, `evidence/01_*.jpg`); the rerun of 2026-12-10 uploaded the snapshot at 18:31:03 UTC (`01_snapshot.log`).
-- Rerun at commit e8769b8 (2026-12-10): `spark-silver` 78.44 s, `spark-gold` 67.91 s (spark-submit), `spark-iceberg` 77.04 s (`02_silver.log`, `03_gold.log`, `09_iceberg.log`). Iceberg first-write times: 5.48 s (yearly), 2.29 s (routes), 1.94 s (stations), 2.02 s (correlation).
-- Iceberg bytes per table, data / metadata: yearly 7,985 / 15,953; routes 7,462 / 14,670; stations 5,035 / 14,461; correlation 8,092 / 17,394 (total 28,574 / 62,478); Parquet gold directories 8,088 + 9,878 + 5,811 + 7,954 = 31,731 B (`09_iceberg.log`).
+- Raw files: manifest `downloaded_at_utc` 2026-12-08T14:12:39Z (snapshot in `data/snapshot/`); the ingest Job re-downloaded them at 17:32 UTC the same day with the same sha256 (`evidence/logs/01_ingest.log`, `evidence/01_*.jpg`); the final run of 2026-12-10 uploaded the snapshot at 19:16:27 UTC (`01_snapshot.log`).
+- Final run at commit bb54c6d (2026-12-10): `spark-silver` 77.83 s, `spark-gold` 69.18 s (spark-submit), `spark-iceberg` 76.95 s (`02_silver.log`, `03_gold.log`, `09_iceberg.log`). Iceberg first-write times: 5.35 s (yearly), 2.50 s (routes), 1.96 s (stations), 2.01 s (correlation).
+- Iceberg bytes per table, data / metadata: yearly 7,985 / 15,960; routes 7,462 / 14,672; stations 5,035 / 14,457; correlation 8,092 / 17,387 (total 28,574 / 62,476); Parquet gold directories 8,088 + 9,878 + 5,811 + 7,954 = 31,731 B (`09_iceberg.log`).
 - Delay-bucket flags: `dq_late60_gt_late30` 354 rows and `dq_negative_late30` 43 rows, all 2025-01 to 03 (`07_facts.log`, `02_silver.log`); gold `rows_excluded_late30_60` is 354 for 2025 (314 National, 40 International, `03_gold.log`).
 - 2026 series break: 12 National rows with cause shares not summing to 100; station management share 9.0 % in January-April against 26.3 % in May-September; April 2021 had 11,611 cancelled trains (`07_facts.log`).
 - Station mapping: the mapping file lists 14 stations, `PARIS VAUGIRARD` has no National departure in 2025 (`07_facts.log`).
-- Banners of the rerun screenshots show commit 3552687 (HEAD when they were taken); it differs from e8769b8 only by logs and `src/show_evidence.sh`.
