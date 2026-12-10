@@ -44,10 +44,11 @@ run_job() {
   return "$status"
 }
 
-# The Spark Job clones the repository from GitHub: refuse to run code that is not pushed.
+# The Spark Job clones the repository from GitHub and the Jobs apply the manifests of k8s/ from the working tree:
+# refuse to run code or manifests that are not committed and pushed.
 check_pushed() {
-  if [ -n "$(git status --porcelain src)" ]; then
-    echo "uncommitted changes in src/: commit and push first, the Spark Job clones GitHub"; return 1
+  if [ -n "$(git status --porcelain src k8s)" ]; then
+    echo "uncommitted changes in src/ or k8s/: commit and push first, the Spark Job clones GitHub"; return 1
   fi
   git fetch --quiet origin
   if [ -z "$(git branch -r --contains HEAD)" ]; then

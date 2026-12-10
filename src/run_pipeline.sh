@@ -27,6 +27,7 @@ LOG_DIR=evidence/logs
 mkdir -p "$LOG_DIR"
 
 step_ingest() {
+  check_pushed
   apply_config
   kubectl delete job ingest-bronze --ignore-not-found
   kubectl apply -f k8s/job-ingest-bronze.yaml

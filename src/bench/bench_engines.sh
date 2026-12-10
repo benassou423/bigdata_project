@@ -11,7 +11,7 @@
 #   yearly table only : one query on the raw CSV, writes one Parquet table (does less than Spark: NOT like for like)
 #   full verification : run_verify.sh = sha256 of the two bronze files + recomputation of all 4 gold tables, the station
 #                       matching and the row counts from the raw CSV, compared with the Spark output of this run
-#                       (the like-for-like comparison with Spark silver+gold, plus the manifest check)
+#                       (the closest comparison with Spark silver+gold: all checks, no output written, plus the manifest check)
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -52,4 +52,4 @@ done
 echo "median spark  spark-submit (silver + gold, 9 outputs): $(printf '%s\n' "${submit_times[@]}" | median)s"
 echo "median spark  job total (silver + gold)              : $(printf '%s\n' "${total_times[@]}" | median)s"
 echo "median duckdb (yearly table only, NOT like for like)   : $(printf '%s\n' "${duck_times[@]}" | median)s"
-echo "median duckdb (full verification, like for like)      : $(printf '%s\n' "${verify_times[@]}" | median)s"
+echo "median duckdb (full verification, all checks, no output written): $(printf '%s\n' "${verify_times[@]}" | median)s"

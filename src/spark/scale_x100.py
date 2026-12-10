@@ -61,7 +61,10 @@ def main():
 
     gold = {r["year"]: (r["trains_operated"], r["late_arrivals"]) for r in
             spark.read.parquet(path("gold", "yearly_punctuality")).filter("service = 'All'").collect()}
-    print("1x equals gold/yearly_punctuality (All):", {y: v[1:] for y, v in one.items()} == gold)
+    one_vs_gold = {y: v[1:] for y, v in one.items()} == gold
+    print("1x equals gold/yearly_punctuality (All):", one_vs_gold)
+    if not one_vs_gold:
+        raise ValueError("the 1x totals differ from gold/yearly_punctuality (service All)")
 
     wrong = [y for y in set(one) | set(big) if y not in one or y not in big or big[y] != tuple(FACTOR * x for x in one[y])]
     if wrong:

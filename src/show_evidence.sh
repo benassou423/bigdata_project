@@ -14,6 +14,8 @@ ENDPOINT="https://$AWS_S3_ENDPOINT"
 LOGS=evidence/logs
 
 short() { sed -E 's/ +(\|?)$/\1/' | cut -c1-136; }  # one terminal line (no padding before the last |)
+# one terminal line, but a line that is too long ends with "...|" instead of being cut in the middle of a word (dq_summary actions)
+fit() { sed -E 's/ +(\|?)$/\1/' | awk '{ if (length($0) > 136) print substr($0, 1, 131) "...|"; else print }'; }
 pick() { grep -E "$@" || true; }          # grep -E that does not fail when nothing matches
 # long object hashes: part-00000-<uuid>-c000... -> part-00000-...-c000...
 trim_hash() { sed -E 's/(part-[0-9]+)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/\1-.../'; }
@@ -35,7 +37,7 @@ screen_03() {
   kubectl get job,pod -l job-name=spark-silver
   logs="$(job_logs spark-silver 02_silver.log)"
   pick '^commit|^BOM check|SPARK_SUBMIT' <<< "$logs" | short
-  pick '^\|(rule|rows_read|unparseable_month|duplicate_key|silver_rows|quarantined|null_counts|no_scheduled|cancellations|late_arrivals|dq_|stations_written|station_match)' <<< "$logs" | short
+  pick '^\|(rule|rows_read|unparseable_month|duplicate_key|silver_rows|quarantined|null_counts|no_scheduled|cancellations|late_arrivals|dq_|stations_written|station_match)' <<< "$logs" | fit
   awk -F'|' '/^\|parse_failures/ {n++; s += $3} END {printf "parse_failures: %d numeric columns checked, %d failures\n", n, s}' <<< "$logs"
 }
 
@@ -43,10 +45,10 @@ screen_04() {
   local logs
   kubectl get job,pod -l job-name=spark-gold
   logs="$(job_logs spark-gold 03_gold.log)"
-  # yearly table of all services, only the useful columns (the full table is wider than a terminal)
-  echo "year  operated  late     %late    %cancel  external infra    traffic  rolling  station  passenger"
+  # yearly table of the National service (the headline of the report), only the useful columns (the full table is wider than a terminal)
+  echo "year  operated  late     %late    %cancel  external infra    traffic  rolling  station  passenger   (National)"
   awk -F'|' 'function t(x) {gsub(/ +/, "", x); return x}
-    /^\|20[0-9][0-9]\|All / {printf "%-6s%-10s%-9s%-9s%-9s%-9s%-9s%-9s%-9s%-9s%s\n", t($2), t($6), t($7), t($8), t($10), t($14), t($15), t($16), t($17), t($18), t($19)}' <<< "$logs"
+    /^\|20[0-9][0-9]\|National / {printf "%-6s%-10s%-9s%-9s%-9s%-9s%-9s%-9s%-9s%-9s%s\n", t($2), t($6), t($7), t($8), t($10), t($14), t($15), t($16), t($17), t($18), t($19)}' <<< "$logs"
   # worst 10 routes (rank, route, operated, late, % late, mean delay), only the useful columns
   awk -F'|' '/^=== gold\/routes_2025/ {f = 1} f && /^\|(rank|[0-9]+ +)\|/ {printf "%s|%s|%s|%s|%s|%s\n", $2, $3, $6, $7, $8, $9; if (++n == 11) exit}' <<< "$logs" | short
   awk '/^=== gold\/traffic_delay_correlation/ {f = 1} f && /^\|/' <<< "$logs" | short
@@ -58,6 +60,8 @@ screen_05() {
   for p in quarantine silver gold; do
     aws --endpoint-url "$ENDPOINT" s3 ls "$BASE/$p/" --recursive --human-readable | grep -v '_SUCCESS' || true
   done | trim_hash | short
+  # the Iceberg copy of the gold tables (data and metadata files): object count and total size
+  aws --endpoint-url "$ENDPOINT" s3 ls "$BASE/iceberg/gold/" --recursive --summarize | tail -2
 }
 
 screen_06() {

@@ -11,4 +11,5 @@ echo "BASE=$BASE"
 
 { duckdb_secret_sql
   echo "SET VARIABLE base = '$BASE';"
+  echo "SET VARIABLE min_trains = $MIN_TRAINS;"
   cat src/verify/route_threshold_sensitivity.sql; } | duckdb -init /dev/null -bail -header -list

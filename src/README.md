@@ -3,9 +3,9 @@
 ```
 src/
   env.sh                      bucket, S3 prefix and endpoint, MIN_TRAINS (500), DuckDB temporary S3 secret (sourced by every script)
-  jobs.sh                     Kubernetes helpers: secret + ConfigMap, run/wait a Job, push check, spark_step (optional SPARK_PACKAGES)
+  jobs.sh                     Kubernetes helpers: secret + ConfigMap, run/wait a Job, push check (src/ and k8s/ committed and pushed), spark_step (optional SPARK_PACKAGES)
   run_pipeline.sh             runs the steps below and keeps one log per step in evidence/logs/
-  show_evidence.sh NN         prints evidence screen 01..09 (banner: namespace, UTC time, commit) for the screenshots
+  show_evidence.sh NN         prints evidence screen 01..11 (banner: namespace, UTC time, commit) for the screenshots
   ingest_snapshot.sh          uploads data/snapshot/ to bronze with a manifest (step snapshot)
   spark/
     common.py                 SparkSession and S3 paths shared by the Spark scripts
@@ -34,7 +34,7 @@ src/
 k8s/
   configmap-project.yaml      bucket, endpoint, source URLs, optional pinned sha256
   job-ingest-bronze.yaml      Job: download, checks, upload to bronze, manifest
-  job-spark.yaml              Job template for the Spark steps (clones the pushed commit)
+  job-spark.yaml              Job template for the Spark steps: silver, gold, bench-schema, iceberg, scale-x100 (clones the pushed commit)
 data/
   snapshot/                   the two raw files of the report (sha256 in k8s/job-ingest-bronze.yaml)
 ```
@@ -52,7 +52,24 @@ data/
 | `iceberg`  gold as Iceberg tables + DuckDB read | `evidence/logs/09_iceberg.log` | no |
 | `scale`    100x data volume test      | `evidence/logs/10_scale.log`    | no |
 
-`evidence/logs/06_alternatives.log` holds measurements taken by hand for the alternatives table of the report.
+`evidence/logs/06_alternatives.log` holds measurements taken by hand (no script) for the alternatives table of the report.
+Commands behind its sections, to repeat them in a terminal of the service (reconstructed from the log, not a script):
+
+```bash
+# 1. memory of the vscode pod: cgroup limit and current use, biggest processes
+cat /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory.current        # cgroup v2 (v1: memory/memory.limit_in_bytes, memory.usage_in_bytes)
+ps -eo rss,comm --sort=-rss | head -6
+# 2. Spark inside the pod (expect "Killed" at the end: out of memory with a 512m driver)
+SPARK_MODE=local ./src/run_pipeline.sh silver
+# 3. limits of the services stopped for the quota (CPU_LIMIT, MEM_LIMIT, REPLICAS)
+kubectl get deploy,statefulset -o custom-columns='NAME:.metadata.name,REPLICAS:.spec.replicas,CPU_LIMIT:.spec.template.spec.containers[0].resources.limits.cpu,MEM_LIMIT:.spec.template.spec.containers[0].resources.limits.memory'
+# 4-5. small-files comparison: silver and gold at commit 45a2618 (plain partitionBy("year")), then at the current commit.
+#    The 2026-12-08 run wrote to project/ and restored it with the current commit; to leave project/ alone, work in bench/:
+aws --endpoint-url "https://$AWS_S3_ENDPOINT" s3 sync "s3://$S3_BUCKET/project/bronze" "s3://$S3_BUCKET/bench/bronze"
+git worktree add /tmp/old 45a2618 && (cd /tmp/old && S3_PREFIX=bench ./src/run_pipeline.sh silver gold verify)   # the commit must be pushed
+aws --endpoint-url "https://$AWS_S3_ENDPOINT" s3 ls "s3://$S3_BUCKET/bench/silver/regularite_tgv/" --recursive --summarize | tail -2
+S3_PREFIX=bench ./src/run_pipeline.sh silver gold verify                                                          # current commit (9 files)
+```
 
 ## Sensitivity of the 2025 national route ranking
 
@@ -73,9 +90,11 @@ See [evidence 09](../evidence/09_route_threshold_sensitivity.jpg)
 
 ## Threshold and critical value
 
-`MIN_TRAINS` (500 by default, `src/env.sh`) is the only place of the ranking
-threshold: `gold.py` reads it from the environment (ConfigMap in the Jobs), the
-DuckDB scripts get it as the variable `min_trains`. `gold.py` computes the
+`MIN_TRAINS` (500 by default, `src/env.sh`) is the ranking threshold of
+`gold.py` (environment, ConfigMap in the Jobs), of `verify_duckdb.sql` and of the check of
+`route_threshold_sensitivity.sql` (variable `min_trains`, set by the runner scripts). The
+coverage comparison of the `sensitivity` step always uses the fixed thresholds 500, 1,000 and
+3,000. `gold.py` computes the
 two-sided 5% Student t critical value for n - 2 degrees of freedom (scipy if the
 image has it, else a pure Python inverse, checked at 47 degrees of freedom) and
 stores it in the column `t_critical_5pct` of `traffic_delay_correlation_2025`;

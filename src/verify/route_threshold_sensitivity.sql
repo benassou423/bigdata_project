@@ -14,7 +14,7 @@ CREATE TEMP TABLE ranking_at_500 AS
 WITH eligible AS (
     SELECT *, 100.0 * late_arrivals / trains_operated AS pct_late
     FROM route_totals
-    WHERE trains_operated >= 500
+    WHERE trains_operated >= getvariable('min_trains')  -- MIN_TRAINS of src/env.sh (500 by default; the name ranking_at_500 is historical)
 )
 SELECT route, trains_operated, late_arrivals,
        rank() OVER (ORDER BY pct_late DESC) AS route_rank,
