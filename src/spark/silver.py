@@ -163,6 +163,8 @@ def main():
         .withColumn("dq_negative_mean_delay", F.col("avg_delay_arrival_late_min") < 0)
         .withColumn("dq_zero_duration", F.col("avg_duration_min") <= 0)
         .withColumn("dq_late15_gt_late", F.col("late_over_15") > F.col("trains_late_arrival"))
+        .withColumn("dq_late60_gt_late30", F.col("late_over_60") > F.col("late_over_30"))
+        .withColumn("dq_negative_late30", F.col("late_over_30") < 0)
     )
 
     quarantine = flagged.filter(F.col("dq_reason").isNotNull())
@@ -197,6 +199,8 @@ def main():
         "dq_negative_mean_delay (avg_delay_arrival_late_min < 0)": "dq_negative_mean_delay",
         "dq_zero_duration (avg_duration_min <= 0)": "dq_zero_duration",
         "dq_late15_gt_late (late_over_15 > trains_late_arrival)": "dq_late15_gt_late",
+        "dq_late60_gt_late30 (late_over_60 > late_over_30)": "dq_late60_gt_late30",
+        "dq_negative_late30 (late_over_30 < 0)": "dq_negative_late30",
     }
     read_counts = flagged.agg(
         F.sum(F.col("dq_reason").isNotNull().cast("int")),

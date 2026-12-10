@@ -1,6 +1,7 @@
 """Silver -> gold: the four analytical tables that answer the research question (Spark SQL).
 
   gold/yearly_punctuality               share of late trains per year and service, with cause shares
+                                        (late_over_30/60 without the rows flagged in silver; rows_excluded_late30_60 = how many)
   gold/routes_2025                      national routes of 2025 ranked from least to most punctual (rank), and again with one
                                         uniform 15-minute threshold (late_over_15, pct_late_over_15, rank_over_15)
   gold/departure_stations_2025          national departure stations of 2025 with their passenger counts
@@ -122,10 +123,13 @@ def main():
     # silver), because the six percentages of a row do not always add up to 100 (the 2018 shares added up to 97.1%).
     # They are then weighted by the late arrivals of the row. Rows whose causes are all empty (total 0) are left out
     # of both the numerator and the denominator, so the six shares of a year add up to 100.
+    # late_over_30 and late_over_60 leave out the rows flagged dq_late60_gt_late30 or dq_negative_late30 (inconsistent counts);
+    # rows_excluded_late30_60 counts them. late_arrivals and pct_late keep every row.
     yearly = spark.sql("""
         WITH measures AS (
             SELECT year, month, service, trains_scheduled, trains_cancelled, trains_operated, trains_late_arrival,
                    late_over_15, late_over_30, late_over_60,
+                   COALESCE(dq_late60_gt_late30, FALSE) OR COALESCE(dq_negative_late30, FALSE) AS excluded_30_60,
                    IF(pct_cause_total > 0, trains_late_arrival, 0) AS late_with_causes,
                    IF(pct_cause_total > 0, COALESCE(pct_cause_external, 0) / pct_cause_total, 0) AS w_external,
                    IF(pct_cause_total > 0, COALESCE(pct_cause_infrastructure, 0) / pct_cause_total, 0) AS w_infrastructure,
@@ -138,7 +142,7 @@ def main():
             SELECT * FROM measures
             UNION ALL
             SELECT year, month, 'All' AS service, trains_scheduled, trains_cancelled, trains_operated, trains_late_arrival,
-                   late_over_15, late_over_30, late_over_60, late_with_causes,
+                   late_over_15, late_over_30, late_over_60, excluded_30_60, late_with_causes,
                    w_external, w_infrastructure, w_traffic_management, w_rolling_stock, w_station_management, w_passenger_handling
             FROM measures
         )
@@ -150,13 +154,14 @@ def main():
                ROUND(100.0 * SUM(trains_late_arrival) / NULLIF(SUM(trains_operated), 0), 2) AS pct_late,
                SUM(trains_cancelled) AS cancellations,
                ROUND(100.0 * SUM(trains_cancelled) / NULLIF(SUM(trains_scheduled), 0), 2) AS pct_cancelled,
-               SUM(late_over_15) AS late_over_15, SUM(late_over_30) AS late_over_30, SUM(late_over_60) AS late_over_60,
+               SUM(late_over_15) AS late_over_15, SUM(IF(excluded_30_60, NULL, late_over_30)) AS late_over_30, SUM(IF(excluded_30_60, NULL, late_over_60)) AS late_over_60,
                ROUND(100.0 * SUM(w_external * late_with_causes) / NULLIF(SUM(late_with_causes), 0), 2) AS cause_external,
                ROUND(100.0 * SUM(w_infrastructure * late_with_causes) / NULLIF(SUM(late_with_causes), 0), 2) AS cause_infrastructure,
                ROUND(100.0 * SUM(w_traffic_management * late_with_causes) / NULLIF(SUM(late_with_causes), 0), 2) AS cause_traffic_management,
                ROUND(100.0 * SUM(w_rolling_stock * late_with_causes) / NULLIF(SUM(late_with_causes), 0), 2) AS cause_rolling_stock,
                ROUND(100.0 * SUM(w_station_management * late_with_causes) / NULLIF(SUM(late_with_causes), 0), 2) AS cause_station_management,
-               ROUND(100.0 * SUM(w_passenger_handling * late_with_causes) / NULLIF(SUM(late_with_causes), 0), 2) AS cause_passenger_handling
+               ROUND(100.0 * SUM(w_passenger_handling * late_with_causes) / NULLIF(SUM(late_with_causes), 0), 2) AS cause_passenger_handling,
+               SUM(CAST(excluded_30_60 AS INT)) AS rows_excluded_late30_60
         FROM all_services
         GROUP BY year, service
         ORDER BY service, year

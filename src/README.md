@@ -10,8 +10,10 @@ src/
   spark/
     common.py                 SparkSession and S3 paths shared by the Spark scripts
     silver.py                 bronze CSV -> typed Parquet, quarantine, data quality summary, station matching
+                              (rules: 4 quarantine rules, 6 kept rows with a dq_* flag column: dq_causes_not_100, dq_negative_mean_delay, dq_zero_duration,
+                              dq_late15_gt_late, dq_late60_gt_late30, dq_negative_late30; the last two are left out of gold late_over_30/60)
                               (SILVER_FILE_LAYOUT=plain|per_year, default per_year: with or without repartition("year"), used by bench_small_files.sh)
-    gold.py                   silver -> 4 analytical tables (Spark SQL) and the traffic/delay correlation (t critical value computed from n - 2),
+    gold.py                   silver -> 4 analytical tables (Spark SQL; yearly late_over_30/60 without the flagged rows, rows_excluded_late30_60) and the traffic/delay correlation (t critical value computed from n - 2),
                               with station passengers and with the TGV trains_operated of the station (columns *_trains), each against pct_late and
                               against the uniform pct_late_over_15 of the station (columns *_over15); departure_stations_2025 has late_over_15;
                               routes_2025 also ranks the routes on trains > 15 min late (rank_over_15) and prints the comparison with rank

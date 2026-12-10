@@ -58,6 +58,7 @@ WHERE nb_train_prevu IS NOT NULL AND nb_annulation IS NOT NULL AND nb_train_reta
 
 CREATE OR REPLACE TEMP TABLE clean AS
 SELECT *, c1 + c2 + c3 + c4 + c5 + c6 AS cause_total,
+       coalesce(late60 > late30 OR late30 < 0, false) AS excluded_30_60,  -- silver flags dq_late60_gt_late30, dq_negative_late30
        CASE WHEN c1 + c2 + c3 + c4 + c5 + c6 > 0 THEN late END AS late_with_causes  -- null: row left out of the shares
 FROM valid_rows
 QUALIFY row_number() OVER (
@@ -72,7 +73,8 @@ CREATE OR REPLACE TEMP TABLE duck_yearly AS
 SELECT year, coalesce(service, 'All') AS service,
        count(DISTINCT date) = 12 AS complete_year,
        sum(operated) AS trains_operated, sum(late) AS late_arrivals,
-       sum(late15) AS late_over_15, sum(late30) AS late_over_30, sum(late60) AS late_over_60,
+       sum(late15) AS late_over_15, sum(CASE WHEN NOT excluded_30_60 THEN late30 END) AS late_over_30, sum(CASE WHEN NOT excluded_30_60 THEN late60 END) AS late_over_60,
+       sum(excluded_30_60::INTEGER) AS rows_excluded_late30_60,
        100.0 * sum(late) / sum(operated) AS pct_late,
        100.0 * sum(cancelled) / sum(scheduled) AS pct_cancelled,
        100.0 * sum(c1 / cause_total * late_with_causes) / sum(late_with_causes) AS cause_external,
@@ -84,7 +86,7 @@ SELECT year, coalesce(service, 'All') AS service,
 FROM clean GROUP BY GROUPING SETS ((year, service), (year));
 
 CREATE OR REPLACE TEMP TABLE spark_yearly AS
-SELECT year, service, complete_year, trains_operated, late_arrivals, late_over_15, late_over_30, late_over_60,
+SELECT year, service, complete_year, trains_operated, late_arrivals, late_over_15, late_over_30, late_over_60, rows_excluded_late30_60,
        pct_late, pct_cancelled, cause_external, cause_infrastructure,
        cause_traffic_management, cause_rolling_stock, cause_station_management, cause_passenger_handling
 FROM read_parquet(getvariable('base') || '/gold/yearly_punctuality/*.parquet');
@@ -97,6 +99,7 @@ WHERE d.year IS NULL OR s.year IS NULL
    OR d.trains_operated <> s.trains_operated OR d.late_arrivals <> s.late_arrivals
    OR d.complete_year IS DISTINCT FROM s.complete_year OR d.late_over_15 IS DISTINCT FROM s.late_over_15
    OR d.late_over_30 IS DISTINCT FROM s.late_over_30 OR d.late_over_60 IS DISTINCT FROM s.late_over_60
+   OR d.rows_excluded_late30_60 IS DISTINCT FROM s.rows_excluded_late30_60
    OR differs(d.pct_late, s.pct_late, 0.01) OR differs(d.pct_cancelled, s.pct_cancelled, 0.01)
    OR differs(d.cause_external, s.cause_external, 0.01) OR differs(d.cause_infrastructure, s.cause_infrastructure, 0.01)
    OR differs(d.cause_traffic_management, s.cause_traffic_management, 0.01)
